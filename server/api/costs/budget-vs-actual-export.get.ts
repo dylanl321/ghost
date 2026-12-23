@@ -229,7 +229,7 @@ export default defineEventHandler(async (event) => {
 
     const query = getQuery(event)
     const yearParam = parseReportYear(query.year)
-    if (yearParam.error) return errors.badRequest(event, yearParam.error)
+    if (yearParam.error !== undefined) return errors.badRequest(event, yearParam.error)
     const year = yearParam.value
     const requestedDepartment = String(query.department || '').trim().toUpperCase()
     if (requestedDepartment && !ALLOWED_DEPARTMENTS.includes(requestedDepartment as AllowedDepartment)) {

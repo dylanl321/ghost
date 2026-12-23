@@ -207,7 +207,7 @@ export default defineEventHandler(handleAsync(async (event) => {
   const startTime = Date.now()
   const query = getQuery(event)
   const environmentParam = parseCostEnvironment(query.environment)
-  if (environmentParam.error) return errors.badRequest(event, environmentParam.error)
+  if (environmentParam.error !== undefined) return errors.badRequest(event, environmentParam.error)
   const environment = environmentParam.value
 
   // Validate required period parameter

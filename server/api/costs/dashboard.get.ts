@@ -52,7 +52,7 @@ export default defineEventHandler(handleAsync(async (event) => {
 
   const mode: CostSource = query.mode === 'proforma' || query.proforma === 'true' ? 'proforma' : 'billable'
   const environmentParam = parseCostEnvironment(query.environment)
-  if (environmentParam.error) return errors.badRequest(event, environmentParam.error)
+  if (environmentParam.error !== undefined) return errors.badRequest(event, environmentParam.error)
   const environment = environmentParam.value
   if (mode === 'proforma' && environment !== 'commercial') {
     return errors.badRequest(event, 'Proforma data is only available in the commercial environment')

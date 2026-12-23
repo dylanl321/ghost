@@ -44,9 +44,9 @@ export default defineEventHandler(handleAsync(async (event) => {
   const query = getQuery(event)
   const requestedDept = (query.department as string)?.trim().toUpperCase()
   const yearParam = parseReportYear(query.year)
-  if (yearParam.error) return errors.badRequest(event, yearParam.error)
+  if (yearParam.error !== undefined) return errors.badRequest(event, yearParam.error)
   const environmentParam = parseCostEnvironment(query.environment)
-  if (environmentParam.error) return errors.badRequest(event, environmentParam.error)
+  if (environmentParam.error !== undefined) return errors.badRequest(event, environmentParam.error)
   const year = yearParam.value
   const environment = environmentParam.value
 
