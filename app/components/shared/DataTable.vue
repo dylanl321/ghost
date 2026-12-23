@@ -193,6 +193,7 @@
 </template>
 
 <script setup lang="ts">
+import { escapeCSV } from '#shared/utils/export/format'
 import { computed, ref, watch } from 'vue'
 
 const logger = createLogger('DataTable')
@@ -389,9 +390,8 @@ const exportToCSV = () => {
       // Apply formatting if provided
       const formatted = col.format ? col.format(value, row) : String(value)
 
-      // Escape quotes and wrap in quotes if contains comma
-      const escaped = String(formatted).replace(/"/g, '""')
-      return escaped.includes(',') ? `"${escaped}"` : escaped
+      // Quote and neutralize formula-like text (=, +, -, @)
+      return escapeCSV(formatted)
     })
     csvRows.push(values.join(','))
   })

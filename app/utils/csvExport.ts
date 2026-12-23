@@ -1,3 +1,5 @@
+import { escapeCSV } from '#shared/utils/export/format'
+
 const logger = createLogger('CsvExport')
 
 /**
@@ -16,21 +18,6 @@ export interface UserExportData {
   awsAccounts: string
 }
 
-/**
- * Convert a value to CSV-safe string
- */
-const escapeCSV = (value: any): string => {
-  if (value === null || value === undefined) return ''
-  
-  const str = String(value)
-  
-  // If contains comma, newline, or quote, wrap in quotes and escape internal quotes
-  if (str.includes(',') || str.includes('\n') || str.includes('"')) {
-    return `"${str.replace(/"/g, '""')}"`
-  }
-  
-  return str
-}
 
 /**
  * Export users data to CSV

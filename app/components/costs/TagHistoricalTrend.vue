@@ -40,6 +40,7 @@
 </template>
 
 <script setup lang="ts">
+import { escapeCSV } from '#shared/utils/export/format'
 import { ref, computed, watch } from 'vue'
 import VChart from 'vue-echarts'
 import { downloadBlob } from '~/utils/export/export-utils'
@@ -236,10 +237,8 @@ function exportTrendCSV() {
   if (!processedData.value) return
 
   const { timeKeys, sorted } = processedData.value
-  const escCSV = (v: any) => {
-    const s = String(v ?? '')
-    return s.includes(',') || s.includes('"') || s.includes('\n') ? `"${s.replace(/"/g, '""')}"` : s
-  }
+  // Tag values are free text set in AWS, so use the formula-safe escaper.
+  const escCSV = escapeCSV
 
   const headers = ['Tag Value', 'Display Name', ...timeKeys, 'Total']
   const lines = [headers.map(escCSV).join(',')]

@@ -189,8 +189,15 @@
               </div>
 
               <!-- Rendered HTML -->
-              <div v-else-if="viewMode === 'rendered'" class="p-4 bg-white dark:bg-gray-900 max-h-[600px] overflow-y-auto">
-                <div v-html="execution.emailDelivery.htmlBody" />
+              <!-- Sandboxed (no scripts, opaque origin): the body comes from a user-authored template. -->
+              <div v-else-if="viewMode === 'rendered'" class="bg-white">
+                <iframe
+                  :srcdoc="execution.emailDelivery.htmlBody"
+                  sandbox=""
+                  referrerpolicy="no-referrer"
+                  title="Rendered email"
+                  class="w-full h-[600px] border-0 bg-white"
+                />
               </div>
 
               <!-- HTML Source Code -->

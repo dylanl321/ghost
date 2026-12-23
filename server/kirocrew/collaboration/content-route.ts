@@ -240,6 +240,9 @@ export async function runArtifactDownloadRoute(event: H3Event): Promise<unknown>
     setResponseHeader(event, 'Content-Disposition', attachmentDisposition(result.sanitizedFilename))
     // Nosniff so a browser never re-interprets shared evidence as active content.
     setResponseHeader(event, 'X-Content-Type-Options', 'nosniff')
+    // Even if a browser renders it inline, shared evidence runs no script.
+    setResponseHeader(event, 'Content-Security-Policy', "default-src 'none'; sandbox")
+    setResponseHeader(event, 'Cache-Control', 'no-store')
     // Normalize to a Node Readable for the transport: the store may hand back a
     // Node stream (in-memory) or an SDK body; `Readable.from` is a no-op wrapper
     // for an existing Readable and adapts any async-iterable byte source.

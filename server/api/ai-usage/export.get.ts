@@ -3,6 +3,7 @@ import { registerEndpoint } from '../../plugins/swagger'
 import { errors, handleAsync } from '../../utils/api-response'
 import { parseAIUsageQuery } from '../../utils/ai-usage-api'
 import { queryAIUsage } from '../../utils/ai-usage-query'
+import { escapeCSV } from '../../../shared/utils/export/format'
 
 registerEndpoint('/api/ai-usage/export', 'GET', {
   summary: 'Export AI usage breakdown as CSV',
@@ -11,10 +12,8 @@ registerEndpoint('/api/ai-usage/export', 'GET', {
   responses: { 200: { description: 'CSV export' }, 400: { $ref: '#/components/schemas/Error' } }
 })
 
-function csv(value: unknown): string {
-  const text = value === null || value === undefined ? '' : String(value)
-  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text
-}
+// Formula-safe CSV quoting shared with every other exporter
+const csv = escapeCSV
 
 export default defineEventHandler(handleAsync(async event => {
   let input: ReturnType<typeof parseAIUsageQuery>

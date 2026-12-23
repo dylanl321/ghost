@@ -1,4 +1,6 @@
+import { UpdateItemCommand } from '@aws-sdk/client-dynamodb'
 import { deleteItem, getItem, putItem, queryItems } from '../../utils/dynamodb'
+import { getDynamoDBClient } from '../../lib/aws-client-factory'
 import { getOAuthTableConfig } from '../config'
 
 interface StoredArtifact {
@@ -61,9 +63,29 @@ export class DynamoOidcAdapter {
     return artifact?.payload
   }
 
+  /**
+   * Mark a code (or other single-use artifact) consumed. The write is
+   * conditional so two token requests racing with the same authorization code
+   * cannot both redeem it: the loser fails instead of minting a second token.
+   */
   async consume(id: string): Promise<void> {
-    const payload = await this.find(id)
-    if (payload) await this.upsert(id, { ...payload, consumed: Math.floor(Date.now() / 1000) }, payload.exp ? payload.exp - Math.floor(Date.now() / 1000) : undefined)
+    const config = getOAuthTableConfig()
+    const client = await getDynamoDBClient(config.environment, undefined, config.accountId)
+    try {
+      await client.send(new UpdateItemCommand({
+        TableName: config.tableName,
+        Key: { artifactId: { S: this.key(id).artifactId } },
+        UpdateExpression: 'SET #payload.#consumed = :now',
+        ConditionExpression: 'attribute_exists(#payload) AND attribute_not_exists(#payload.#consumed)',
+        ExpressionAttributeNames: { '#payload': 'payload', '#consumed': 'consumed' },
+        ExpressionAttributeValues: { ':now': { N: String(Math.floor(Date.now() / 1000)) } }
+      }))
+    } catch (error: any) {
+      if (error?.name === 'ConditionalCheckFailedException') {
+        throw new Error(`${this.model} ${id.slice(0, 6)}… was already consumed or no longer exists`, { cause: error })
+      }
+      throw error
+    }
   }
 
   async destroy(id: string): Promise<void> {

@@ -143,7 +143,7 @@ export async function executeScheduledReport(
       ...dateContext // Include all date variables
     }
 
-    const renderedBody = renderTemplate(emailBody, templateContext)
+    const renderedBody = renderTemplate(emailBody, templateContext, { escapeValues: true })
 
     // Step 4: Send email to all recipients
     logger.info(`  → Sending email to ${recipients.length} recipient(s)...`)

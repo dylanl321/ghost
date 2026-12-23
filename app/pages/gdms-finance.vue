@@ -747,6 +747,7 @@
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
 import { marked } from 'marked'
+import { sanitizeMarkdownHtml } from '~/utils/sanitizeHtml'
 import * as echarts from 'echarts/core'
 import { BarChart, LineChart } from 'echarts/charts'
 import { TooltipComponent, GridComponent, LegendComponent } from 'echarts/components'
@@ -1971,7 +1972,8 @@ interface InsightState { loading: boolean; insight: string | null }
 const varianceInsights = ref<Record<string, InsightState>>({})
 
 function renderInsightMarkdown(markdown: string): string {
-  return marked.parse(markdown, { gfm: true, breaks: true }) as string
+  // Model output can echo prompt-injected HTML, so sanitize like AiInsightCard does.
+  return sanitizeMarkdownHtml(marked.parse(markdown, { gfm: true, breaks: true }) as string)
 }
 
 async function loadVarianceInsights(dept: DepartmentResult) {

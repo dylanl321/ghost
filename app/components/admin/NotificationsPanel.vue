@@ -145,8 +145,15 @@
             <!-- Email Preview -->
             <div>
               <div class="text-sm font-semibold text-gray-700 dark:text-gray-300 mb-2">Email Preview</div>
-              <div class="border border-gray-200 dark:border-gray-700 rounded-lg p-4 bg-gray-50 dark:bg-gray-800 max-h-96 overflow-auto">
-                <div v-html="selectedNotification.full_content" class="prose dark:prose-invert max-w-none"></div>
+              <!-- Sandboxed (no scripts, opaque origin): stored emails can contain user-submitted text. -->
+              <div class="border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden bg-white">
+                <iframe
+                  :srcdoc="selectedNotification.full_content"
+                  sandbox=""
+                  referrerpolicy="no-referrer"
+                  title="Email preview"
+                  class="w-full h-96 border-0 bg-white"
+                />
               </div>
             </div>
 

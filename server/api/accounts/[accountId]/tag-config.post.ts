@@ -10,6 +10,9 @@ import { putItem } from '../../../utils/dynamodb'
 import { getTableConfig } from '../../../lib/dynamodb-config'
 import { logger } from '../../../utils/logger'
 import type { AccountCostTagConfig } from '../../../../shared/types/cost-tags'
+import { getAllAccountMetadataFromDynamoDB } from '../../../utils/accounts-consolidated'
+import { accountMatchesId, canManageBudgetAlertRecipients } from '../../../utils/manual-budget-alert-recipients'
+import { getUserEmail, isUserAdmin } from '../../../utils/user-roles'
 
 // Register OpenAPI documentation
 registerEndpoint('/api/accounts/{accountId}/tag-config', 'POST', {
@@ -93,6 +96,19 @@ export default defineEventHandler(handleAsync(async (event) => {
   const accountId = getRouterParam(event, 'accountId')
   if (!accountId) {
     return errors.badRequest(event, 'Account ID is required')
+  }
+
+  // Tag config (especially value aliases) changes how everyone sees this
+  // account's spend, so only GHOST admins and the account's primary/delegate
+  // admin or cost manager may change it: the same rule as alert recipients.
+  const isAdmin = await isUserAdmin(event)
+  if (!isAdmin) {
+    const email = getUserEmail(event)
+    const accounts = await getAllAccountMetadataFromDynamoDB()
+    const account = accounts.find(candidate => accountMatchesId(candidate, accountId))
+    if (!email || !account || !canManageBudgetAlertRecipients(account, email, false)) {
+      return errors.forbidden(event, 'Only GHOST administrators and this account\'s admins or cost manager can change its tag configuration')
+    }
   }
 
   const body = await readBody(event)

@@ -76,7 +76,11 @@ function toBase64Lines(content: string | Buffer): string {
  * Render email template with variable substitution
  * Supports basic conditionals: {{#if variable}}...{{/if}}
  */
-export function renderTemplate(template: string, context: TemplateContext): string {
+export function renderTemplate(
+  template: string,
+  context: TemplateContext,
+  options: { escapeValues?: boolean } = {}
+): string {
   let rendered = template
 
   // Handle conditionals {{#if variable}}...{{/if}}
@@ -91,7 +95,9 @@ export function renderTemplate(template: string, context: TemplateContext): stri
   // "$&" or "$1" in a value (e.g. a report name) from being expanded.
   for (const [key, value] of Object.entries(context)) {
     const regex = new RegExp(`{{${key}}}`, 'g')
-    rendered = rendered.replace(regex, () => String(value ?? ''))
+    // HTML bodies escape values: a report name is user text, not markup.
+    const text = options.escapeValues ? escapeHtml(value) : String(value ?? '')
+    rendered = rendered.replace(regex, () => text)
   }
 
   // Clean up any remaining unreplaced variables

@@ -1,16 +1,15 @@
 import ExcelJS from 'exceljs'
 import { defineEventHandler, getQuery, setHeader } from 'h3'
 import { getVmaasCostReport } from '../../../utils/vmaas-costs'
+import { escapeCSV } from '../../../../shared/utils/export/format'
 
 const columns = [
   'Department', 'CostCenter', 'Team', 'TenantID', 'Project', 'Owner',
   'Cost Managers', 'Billable Direct USD', 'Allocation Share', 'Allocated Pro Forma USD'
 ]
 
-function csvCell(value: unknown): string {
-  const text = String(value ?? '')
-  return /[",\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text
-}
+// Formula-safe CSV quoting shared with every other exporter
+const csvCell = escapeCSV
 
 export default defineEventHandler(async event => {
   const query = getQuery(event)
