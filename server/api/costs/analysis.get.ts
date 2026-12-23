@@ -26,7 +26,7 @@ import { getAccountScopeCacheKey } from '../../utils/cache-keys'
 import { costCache, accountCache, CacheTags } from '../../utils/cache-manager'
 import { validateDateParams, getRecommendedGranularity, type RelativePeriod } from '../../utils/date-helpers'
 import { logger } from '../../utils/logger'
-import { getPeriodBudget } from '../../../shared/utils/budget-utils'
+import { getCurrentPeriodBudget, getPeriodBudget } from '../../../shared/utils/budget-utils'
 import type { CostDataset } from '../../../shared/types/cost-domain'
 
 // Register OpenAPI documentation
@@ -596,9 +596,11 @@ export default defineEventHandler(handleAsync(async (event) => {
     // Step 2: Compare aggregated costs with budgets for each account
     accountCosts.forEach((actualCost, accountId) => {
       const account = accountMap.get(accountId)
-      const periodBudget = getPeriodBudget(account, startDate, endDate, {
-        includeFullCurrentMonth: ['thisMonth', 'thisQuarter', 'thisYear', 'ytd'].includes(String(query.period || ''))
-      })
+      // Current periods count the whole current month as budget (also on the 1st,
+      // when the CE range excludes it) and prorate pace through yesterday.
+      const periodBudget = ['thisMonth', 'thisQuarter', 'thisYear', 'ytd'].includes(String(query.period || ''))
+        ? getCurrentPeriodBudget(account, startDate, endDate)
+        : getPeriodBudget(account, startDate, endDate)
       const budgetedCost = periodBudget.periodBudget || 0
       const paceBudget = periodBudget.paceToDateBudget
       totalBudget += budgetedCost

@@ -1,6 +1,6 @@
 import { defineEventHandler, getQuery } from 'h3'
 import type { CostDashboardAccount, CostDashboardResponse, CostSource } from '../../../shared/types/cost-domain'
-import { getPeriodBudget } from '../../../shared/utils/budget-utils'
+import { getCurrentPeriodBudget, getPeriodBudget } from '../../../shared/utils/budget-utils'
 import { registerEndpoint } from '../../plugins/swagger'
 import { getAccountIdsFromCriteria, parseAndValidateAccountFilters } from '../../utils/account-filters'
 import { getAllAccountsUnified } from '../../utils/accounts-consolidated'
@@ -79,7 +79,9 @@ export default defineEventHandler(handleAsync(async (event) => {
     metric: 'UnblendedCost',
     dates: [dateRange.startDate, dateRange.endDate],
     granularity: 'MONTHLY',
-    accountScope: getAccountScopeCacheKey(accountIds)
+    accountScope: getAccountScopeCacheKey(accountIds),
+    // Current periods budget the full current month; explicit ranges do not
+    currentPeriod: ['thisMonth', 'thisQuarter', 'thisYear', 'ytd'].includes(String(query.period || ''))
   })}`
 
   const data = await costCache.getOrSet(cacheKey, async (): Promise<CostDashboardResponse> => {
@@ -106,7 +108,11 @@ export default defineEventHandler(handleAsync(async (event) => {
     const includeFullCurrentMonth = ['thisMonth', 'thisQuarter', 'thisYear', 'ytd'].includes(String(query.period || ''))
     const accounts: CostDashboardAccount[] = [...scopedIds].map((accountId): CostDashboardAccount => {
       const account = metadata.get(accountId)
-      const budget = getPeriodBudget(account, dateRange.startDate, dateRange.endDate, { includeFullCurrentMonth })
+      // Current periods count the whole current month as budget (also on the 1st,
+      // when the CE range excludes it) and prorate pace through yesterday.
+      const budget = includeFullCurrentMonth
+        ? getCurrentPeriodBudget(account, dateRange.startDate, dateRange.endDate)
+        : getPeriodBudget(account, dateRange.startDate, dateRange.endDate)
       const actualSpend = accountSpend.get(accountId) || 0
       const pace = budget.paceToDateBudget
       const variance = pace === null ? null : actualSpend - pace

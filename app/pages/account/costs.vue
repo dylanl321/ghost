@@ -537,8 +537,8 @@ import type { DataMode } from '~/types/costs'
 import type { BudgetAlert } from '#shared/types/budget-alerts'
 import { getCostTagWorkspaceQuery, normalizeCostTagCreatorView } from '~/utils/cost-tag-workspace'
 import type { CostTagCreatorView } from '~/utils/cost-tag-workspace'
-import { getCurrentPeriodWindow, getTimeframeBudget } from '~/utils/cost-period'
-import { getAnnualBudgetArray } from '#shared/utils/budget-utils'
+import { getCurrentPeriodWindow } from '~/utils/cost-period'
+import { getAnnualBudgetArray, getTimeframeBudgetFields, getTimeframeSpan } from '#shared/utils/budget-utils'
 
 definePageMeta({
   keepalive: false
@@ -587,6 +587,7 @@ interface Account {
   pepCloudRecordName?: string
   pepEnvironmentName?: string
   periodBudget?: number
+  paceToDateBudget?: number
 }
 
 const supplementalAccounts = ref<Account[]>([])
@@ -709,9 +710,8 @@ const accountsWithCosts = computed<Account[]>(() => {
       totalSpend: costFromData,
       spend: costFromData,
       // Quarter and year-to-date spend is compared with the budget for the same months
-      ...(isMultiMonthCurrentTimeframe.value
-        ? { periodBudget: getTimeframeBudget(account, selectedTimeframe.value) }
-        : {})
+      // (prorated month by month); past timeframes carry no budget at all
+      ...getTimeframeBudgetFields(account, selectedTimeframe.value)
     }
   })
   
@@ -745,8 +745,6 @@ const showRegressionLine = ref(false) // Toggle for budget variance regression l
 // View By state: controls how cost data is grouped (account, service, or region)
 const viewBy = ref('LINKED_ACCOUNT')
 const isTagAnalysis = computed(() => activeChartTab.value === 'tags')
-
-const isMultiMonthCurrentTimeframe = computed(() => ['thisQuarter', 'ytd', 'thisYear'].includes(selectedTimeframe.value))
 
 // Computed property to detect if we're viewing historical data
 const isHistoricalTimeframe = computed(() => {
@@ -1391,7 +1389,8 @@ const toDashboardAccount = (account: Account) => ({
   id: getAccountKey(account),
   name: accountDisplayName(account),
   spend: getSpend(account),
-  budget: isHistoricalTimeframe.value ? 0 : getBudget(account) * paceRatio.value,
+  // Quarter/YTD pace is prorated per month (same as the dashboard API); this month is one month
+  budget: isHistoricalTimeframe.value ? 0 : (account.paceToDateBudget ?? getBudget(account) * paceRatio.value),
   fullBudget: isHistoricalTimeframe.value ? 0 : getBudget(account),
   lineOfBusiness: account.linesOfBusiness || account.lineOfBusiness || null,
   department: (account as any).pepDepartment || account.departmentNumber || account.department || null
@@ -1456,14 +1455,16 @@ const heroPace = computed<HeroPace | null>(() => {
   if (!w || isHistoricalTimeframe.value || totalBudget.value <= 0) return null
   const spend = totalSpend.value
   const full = totalBudget.value
-  const toDate = full * paceRatio.value
+  const toDate = dashboardAccounts.value.reduce((sum, a) => sum + (a.budget > 0 ? a.budget : 0), 0)
+  // Days of the whole quarter / year, not just through the end of this month
+  const span = getTimeframeSpan(selectedTimeframe.value)
   return {
-    caption: `Day ${w.observedDays} of ${w.totalDays} in this ${w.label}`,
+    caption: `Day ${span?.elapsedDays ?? w.observedDays} of ${span?.totalDays ?? w.totalDays} in this ${w.label}`,
     right: `${formatCurrency(spend)} of ${formatCurrency(full)}`,
     aria: `${formatCurrency(spend)} spent of a ${formatCurrency(full)} budget; ${formatCurrency(toDate)} is budgeted to date`,
     periodLabel: w.label,
     spendRatio: spend / full,
-    markerRatio: paceRatio.value,
+    markerRatio: Math.min(toDate / full, 1),
     over: spend > toDate
   }
 })

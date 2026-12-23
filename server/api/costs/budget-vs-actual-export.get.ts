@@ -14,6 +14,7 @@ import { getItem } from '../../utils/dynamodb'
 import { getDynamoDBConfig } from '../../lib/dynamodb-config'
 import { ALLOWED_DEPARTMENTS, computeBudgetVsActual, type AllowedDepartment } from '../../utils/budget-vs-actual'
 import { logger } from '../../utils/logger'
+import { utcMonthKey } from '../../../shared/utils/budget-utils'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
 
@@ -226,7 +227,7 @@ export default defineEventHandler(async (event) => {
     await requirePermission(event, 'costs.budget_vs_actual')
 
     const query = getQuery(event)
-    const year = parseInt(query.year as string) || new Date().getFullYear()
+    const year = parseInt(query.year as string) || new Date().getUTCFullYear()
     const requestedDepartment = String(query.department || '').trim().toUpperCase()
     if (requestedDepartment && !ALLOWED_DEPARTMENTS.includes(requestedDepartment as AllowedDepartment)) {
       return errors.badRequest(event, `Department must be one of: ${ALLOWED_DEPARTMENTS.join(', ')}`)
@@ -261,7 +262,7 @@ export default defineEventHandler(async (event) => {
     // YTD totals as the page shows them: plan overrides win over the computed
     // budget, months after the current one are excluded, and the difference
     // between the department total and its categories is folded into GDMS Cloud.
-    const ytdCutoff = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
+    const ytdCutoff = utcMonthKey(now)
     const deptResults = report.departments.map((dept) => {
       const overrides = planOverrides[dept.department] || {}
       const ytdMonths = dept.monthly.filter(m => m.month <= ytdCutoff)

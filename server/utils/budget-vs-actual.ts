@@ -40,7 +40,7 @@ import { getAllAccountsUnified } from './accounts-consolidated'
 import { logger } from './logger'
 import { queryDevOrgChargesByMonth } from './dev-org-charges'
 import { CLASSIFIED_CLOUD_CHARGES_2026 } from './classified-cloud-charges'
-import { hasPerMonthBudget, pepBudgetForMonthKey, type BudgetSource } from '../../shared/utils/budget-utils'
+import { getInvoiceYearWindow, hasPerMonthBudget, pepBudgetForMonthKey, type BudgetSource } from '../../shared/utils/budget-utils'
 
 // Departments this report is scoped to. Kept explicit per Finance's request.
 export const ALLOWED_DEPARTMENTS = ['DE158', 'DT509', 'DT328'] as const
@@ -174,17 +174,10 @@ export async function computeBudgetVsActual(options: {
   const startTime = Date.now()
 
   // Start from Dec of prior year so CE returns End="${year}-01-01" (January invoicing month).
-  const startDate = `${year - 1}-12-01`
+  // CE TimePeriod.End is exclusive: end at the first of next UTC month so the
+  // in-progress month is included. All month boundaries are UTC.
   const now = new Date()
-  // CE TimePeriod.End is exclusive. Use the first day of NEXT month so the
-  // current in-progress month is included in results.
-  const localYear = now.getFullYear()
-  const localMonth = now.getMonth() // 0-indexed
-  const nextMonthYear = localMonth === 11 ? localYear + 1 : localYear
-  const nextMonth = localMonth === 11 ? 1 : localMonth + 2
-  const endOfCurrentMonth = `${nextMonthYear}-${String(nextMonth).padStart(2, '0')}-01`
-  const maxEnd = `${year + 1}-01-01`
-  const endDate = maxEnd <= endOfCurrentMonth ? maxEnd : endOfCurrentMonth
+  const { startDate, endDate, ytdMonthMax } = getInvoiceYearWindow(year, now)
 
   logger.info('[BudgetVsActual] Starting', { departments, year, environment, endDate })
 
@@ -318,11 +311,8 @@ export async function computeBudgetVsActual(options: {
   const yearMonthMin = allMonths[0]   // ${year}-01-01
   const yearMonthMax = allMonths[11]  // ${year}-12-01
 
-  // YTD cap: include up to and including the current month, exclude future months.
-  // CE End keys are YYYY-MM-01. The current month key is the first day of now's month.
-  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
-  // Cap to the year being viewed — don't exceed Dec of selected year
-  const ytdMonthMax = currentMonthKey > yearMonthMax ? yearMonthMax : currentMonthKey
+  // YTD cap (ytdMonthMax, from getInvoiceYearWindow): up to and including the
+  // current UTC month key, capped to Dec of the selected year.
 
   // ── 3. GDMS Cloud actuals + DevOrg (Billing API + CE) — fetched in parallel ──
   //

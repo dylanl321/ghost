@@ -15,7 +15,7 @@ import { getAllAccountsUnified, type UnifiedAccount } from '../../../utils/accou
 import { getCostAndUsage } from '../../../utils/cost-explorer'
 import { requireAdmin } from '../../../utils/user-roles'
 import type { BudgetAlert, BudgetAlertLevel } from '#shared/types/budget-alerts'
-import { getMonthlyBudget } from '../../../../shared/utils/budget-utils'
+import { getMonthlyBudget, monthKeyToUtcDate } from '../../../../shared/utils/budget-utils'
 
 /**
  * Recent alert summary for tooltip display
@@ -84,6 +84,7 @@ export default defineEventHandler(async (event) => {
     logger.info(`[Budget Alerts Overview] Fetching overview for month: ${month}`)
 
     const costWindow = getMonthCostWindow(month)
+    const budgetDate = monthKeyToUtcDate(month)
 
     // Fetch data in parallel
     const [accounts, alertsResult, costData] = await Promise.all([
@@ -115,7 +116,8 @@ export default defineEventHandler(async (event) => {
 
       // Get budget from account metadata first, fall back to alert data
       // PEP budget is preferred, with fallback to estimatedMonthlyCharge
-      const budgetFromAccount = getMonthlyBudget(account)
+      // Budget for the selected month, not the current one
+      const budgetFromAccount = getMonthlyBudget(account, budgetDate)
       const budget = budgetFromAccount > 0 ? budgetFromAccount : (latestAlert?.budget || null)
 
       // Calculate forecast based on current spend and days remaining
@@ -311,12 +313,11 @@ function determineAccountStatus(
  * ended, otherwise the first of the month up to today (exclusive). Months that
  * have not started, or today being the 1st, leave an empty window.
  */
-function getMonthCostWindow(month: string) {
+function getMonthCostWindow(month: string, now: Date = new Date()) {
   const year = Number(month.slice(0, 4))
   const monthIndex = Number(month.slice(5, 7))
   const monthStart = new Date(Date.UTC(year, monthIndex - 1, 1))
   const nextMonthStart = new Date(Date.UTC(year, monthIndex, 1))
-  const now = new Date()
   const today = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
   const end = today < nextMonthStart ? today : nextMonthStart
   const dayMs = 24 * 60 * 60 * 1000

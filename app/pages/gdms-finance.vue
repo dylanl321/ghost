@@ -752,6 +752,7 @@ import { BarChart, LineChart } from 'echarts/charts'
 import { TooltipComponent, GridComponent, LegendComponent } from 'echarts/components'
 import { CanvasRenderer } from 'echarts/renderers'
 import { formatCurrency } from '~/utils/formatters'
+import { utcMonthKey } from '#shared/utils/budget-utils'
 
 echarts.use([BarChart, LineChart, TooltipComponent, GridComponent, LegendComponent, CanvasRenderer])
 
@@ -776,10 +777,10 @@ interface DepartmentResult {
 const currentYear = new Date().getFullYear()
 const selectedYear = ref<number>(currentYear)
 
-// Current month key in CE format (YYYY-MM-01). Months after this are not yet complete
-// and should not display actuals.
+// Current UTC month key in CE format (YYYY-MM-01). Months after this are not yet complete
+// and should not display actuals. UTC matches the server's YTD cutoff.
 const now = new Date()
-const ytdCutoff = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
+const ytdCutoff = utcMonthKey(now)
 
 // July 2026 actuals are Finance-confirmed (Secret Cloud hardcoded values included).
 // Show the current month rather than waiting for month-end close.
