@@ -50,6 +50,11 @@
       <!-- Dev Options Panel (only shows in dev auth mode) -->
       <DevOptionsPanel />
     </ClientOnly>
+
+    <!-- Global Command Palette (Cmd+K) -->
+    <ClientOnly>
+      <CommandPalette />
+    </ClientOnly>
   </div>
 </template>
 

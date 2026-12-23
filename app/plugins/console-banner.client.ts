@@ -51,6 +51,9 @@ export default defineNuxtPlugin(() => {
   // Type "aws" anywhere on the page → Cloud Matrix rain
   const awsWord: string[] = []
   window.addEventListener('keypress', (e) => {
+    // Ignore typing in form fields: "aws" is a common search term
+    const target = e.target as HTMLElement | null
+    if (target?.closest?.('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return
     const key = e.key.toLowerCase()
     ghostWord.push(key)
     if (ghostWord.length > 5) ghostWord.shift()

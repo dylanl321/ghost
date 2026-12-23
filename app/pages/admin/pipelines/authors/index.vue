@@ -75,7 +75,7 @@
         empty="No authors found"
       >
         <!-- Author Column -->
-        <template #author-cell="{ row: { original: row } }">
+        <template #author_name-cell="{ row: { original: row } }">
           <div class="flex items-center gap-3">
             <!-- Avatar with Initials -->
             <div class="flex-shrink-0">
@@ -144,7 +144,6 @@
 
 <script setup lang="ts">
 import type { PipelineAuthorMetrics } from '#shared/types/pipelines'
-import { getAuthorInitials } from '~/utils/author-helpers'
 import PipelinesAuthorContactIcons from '~/components/pipelines/AuthorContactIcons.vue'
 
 definePageMeta({
@@ -176,7 +175,7 @@ const { data: authorsData, pending, error, refresh } = await useFetch('/api/pipe
 
 // Table columns
 const columns = [
-  { key: 'author', label: 'Author', sortable: true },
+  { key: 'author_name', label: 'Author', sortable: true },
   { key: 'contact', label: 'Contact' },
   { key: 'total_runs', label: 'Total Runs', sortable: true },
   { key: 'success_rate', label: 'Success Rate', sortable: true },

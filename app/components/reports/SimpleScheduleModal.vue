@@ -1,5 +1,5 @@
 <template>
-  <UModal v-model:open="isOpen" :ui="{ content: 'sm:max-w-lg' }" @close="handleClose" scrollable>
+  <UModal v-model:open="isOpen" :ui="{ content: 'sm:max-w-lg' }" scrollable @after:leave="resetForm">
     <template #content>
       <UCard
         :ui="{ root: 'border-0 divide-y divide-gray-200 dark:divide-gray-700', body: 'p-6 sm:p-6', header: 'py-4 px-6 sm:px-6', footer: 'py-4 px-6 sm:px-6' }"
@@ -210,11 +210,12 @@ const props = defineProps<{
   config: ReportConfig
   isAdmin?: boolean
   userEmail?: string
+  // Bound by the parent's @submit; a prop so the modal can await the save
+  onSubmit?: (data: CreateReportRequest) => unknown
 }>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  submit: [data: CreateReportRequest]
   openAdvanced: [config: ReportConfig, schedule: ScheduleConfig, reportName: string]
 }>()
 
@@ -325,9 +326,6 @@ function handleFrequencyChange() {
 
 function handleClose() {
   isOpen.value = false
-  setTimeout(() => {
-    resetForm()
-  }, 300)
 }
 
 function resetForm() {
@@ -346,7 +344,7 @@ function resetForm() {
   errors.value = {}
 }
 
-function handleSubmit() {
+async function handleSubmit() {
   // Validate
   if (!form.value.reportName.trim()) {
     errors.value.reportName = 'Report name is required'
@@ -378,7 +376,11 @@ function handleSubmit() {
   }
 
   submitting.value = true
-  emit('submit', data)
+  try {
+    await props.onSubmit?.(data)
+  } finally {
+    submitting.value = false
+  }
 }
 
 function openAdvancedSettings() {

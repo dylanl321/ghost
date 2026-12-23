@@ -156,14 +156,6 @@
                     />
                   </UTooltip>
 
-                  <UDropdownMenu :items="getDropdownItems(report)" :ui="{ content: 'w-48' }">
-                    <UButton
-                      icon="i-heroicons-ellipsis-vertical"
-                      color="neutral"
-                      variant="ghost"
-                      size="xs"
-                    />
-                  </UDropdownMenu>
                 </div>
               </td>
             </tr>
@@ -463,20 +455,6 @@ async function handleRerun(report: ScheduledReport) {
   }
 }
 
-function getDropdownItems(report: ScheduledReport) {
-  return [
-    [{
-      label: 'Clone Configuration',
-      icon: 'i-heroicons-document-duplicate',
-      onSelect: () => logger.info('Clone:', report.reportId)
-    }],
-    [{
-      label: 'View Logs',
-      icon: 'i-heroicons-document-text',
-      onSelect: () => logger.info('View logs:', report.reportId)
-    }]
-  ]
-}
 
 function reportTimestamp(value?: string | null) {
   if (!value) return 0

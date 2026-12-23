@@ -189,19 +189,19 @@
 
           <!-- Admins column -->
           <template #admins-cell="{ row: { original: row } }">
-            <div v-if="row.primaryAccountAdminName || row.primaryAccountAdminUsername.replace('.', ' ')"
+            <div v-if="row.primaryAccountAdminName || row.primaryAccountAdminUsername?.replace('.', ' ')"
               class="flex items-center">
               <UIcon name="i-heroicons-user" class="mr-1" />
-              <span>{{ row.primaryAccountAdminName || row.primaryAccountAdminUsername.replace('.', ' ') }}</span>
+              <span>{{ row.primaryAccountAdminName || row.primaryAccountAdminUsername?.replace('.', ' ') }}</span>
             </div>
-            <div v-if="row.delegateAccountAdminName || row.delegateAccountAdminUsername.replace('.', ' ')"
+            <div v-if="row.delegateAccountAdminName || row.delegateAccountAdminUsername?.replace('.', ' ')"
               class="flex items-center">
               <UIcon name="i-heroicons-user-plus" class="mr-1" />
-              <span>{{ row.delegateAccountAdminName || row.delegateAccountAdminUsername.replace('.', ' ') }}</span>
+              <span>{{ row.delegateAccountAdminName || row.delegateAccountAdminUsername?.replace('.', ' ') }}</span>
             </div>
-            <div v-if="row.costManagerName || row.costManagerUsername.replace('.', ' ')" class="flex items-center">
+            <div v-if="row.costManagerName || row.costManagerUsername?.replace('.', ' ')" class="flex items-center">
               <UIcon name="i-heroicons-currency-dollar" class="mr-1" />
-              <span>{{ row.costManagerName || row.costManagerUsername.replace('.', ' ') }}</span>
+              <span>{{ row.costManagerName || row.costManagerUsername?.replace('.', ' ') }}</span>
             </div>
           </template>
 

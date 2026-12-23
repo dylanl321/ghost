@@ -309,6 +309,11 @@ function handleInputKeydown(event: KeyboardEvent) {
     return
   }
 
+  if ((event.key === 'ArrowDown' || event.key === 'ArrowUp') && total === 0) {
+    event.preventDefault()
+    return
+  }
+
   if (event.key === 'ArrowDown') {
     event.preventDefault()
     selectedIndex.value = (selectedIndex.value + 1) % total

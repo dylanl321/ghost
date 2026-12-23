@@ -39,7 +39,9 @@
             <UniversalSearch />
           </div>
 
-          <!-- Theme (dark/light/system) -->
+          <!-- Theme (dark/light/system). Client-only: the saved preference lives in localStorage,
+               so the server render always showed Dark and hydration kept the wrong icon -->
+          <ClientOnly>
           <button
             type="button"
             class="group relative inline-flex items-center justify-center rounded-lg p-2 transition-all duration-200 opacity-75 hover:opacity-100 hover:bg-gray-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
@@ -70,6 +72,10 @@
               />
             </span>
           </button>
+            <template #fallback>
+              <span class="inline-block h-9 w-9" />
+            </template>
+          </ClientOnly>
 
           <!-- Notification Bell -->
           <NotificationBell />

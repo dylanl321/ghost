@@ -323,6 +323,7 @@ const {
   error,
   pagination,
   fetch: fetchResources,
+  setParams: setResourceParams,
   fetchNextPage,
   hasMore
 } = useConfigResources({
@@ -673,13 +674,15 @@ const copyPolicy = async () => {
 }
 
 // Watch for account changes and refetch
-watch(() => props.accountId, () => {
+watch(() => props.accountId, (accountIds) => {
+  setResourceParams({ accountIds })
   fetchResources()
   policyAnalysis.value = null // Clear policy analysis when account changes
 })
 
 // Watch for environment changes and refetch
-watch(() => props.environment, () => {
+watch(() => props.environment, (environment) => {
+  setResourceParams({ environment })
   fetchResources()
   policyAnalysis.value = null
 })

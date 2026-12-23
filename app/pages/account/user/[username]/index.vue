@@ -313,7 +313,7 @@ const updateBreadcrumbs = () => {
     <!-- Error State -->
     <UAlert v-else-if="error" color="red" icon="i-heroicons-exclamation-triangle">
       <template #title>Failed to Load User</template>
-      {{ error }}
+      <template #description>{{ error }}</template>
       <template #actions>
         <UButton variant="ghost" size="xs" icon="i-heroicons-arrow-path" @click="loadUserProfile">
           Try Again

@@ -217,12 +217,18 @@ definePageMeta({
 
 const toast = useToast()
 const colorMode = useColorMode()
-const { setPreference, getPreference } = useUserPreferences()
+const { setPreference, setPreferences, getPreference, initialized: preferencesReady } = useUserPreferences()
+
+// Preferences load asynchronously; read them once they have arrived, not at mount
+// (on a hard refresh getPreference would return the defaults, and saving would persist them)
+function onPreferencesReady(fn: () => void) {
+  watch(preferencesReady, (ready) => { if (ready) fn() }, { immediate: true })
+}
 
 // Theme
 const currentTheme = ref('system')
 
-onMounted(() => {
+onPreferencesReady(() => {
   currentTheme.value = getPreference('theme', colorMode.preference)
 })
 
@@ -243,14 +249,13 @@ function setTheme(theme: string) {
 const sidebarCollapsed = ref(false)
 const hoverExpand = ref(true)
 
-onMounted(() => {
+onPreferencesReady(() => {
   sidebarCollapsed.value = getPreference('sidebarCollapsed', false)
   hoverExpand.value = getPreference('hoverExpand', true)
 })
 
 function saveSidebarPreference() {
-  setPreference('sidebarCollapsed', sidebarCollapsed.value)
-  setPreference('hoverExpand', hoverExpand.value)
+  setPreferences({ sidebarCollapsed: sidebarCollapsed.value, hoverExpand: hoverExpand.value })
   toast.add({
     title: 'Sidebar Settings Saved',
     color: 'green',
@@ -266,7 +271,7 @@ const densityOptions = [
   { value: 'spacious', label: 'Spacious', icon: 'i-heroicons-arrows-pointing-out' }
 ]
 
-onMounted(() => {
+onPreferencesReady(() => {
   density.value = getPreference('density', 'comfortable')
 })
 
@@ -285,14 +290,13 @@ const tablePageSize = ref(25)
 const stripedTables = ref(true)
 const pageSizeOptions = [10, 25, 50, 100]
 
-onMounted(() => {
+onPreferencesReady(() => {
   tablePageSize.value = getPreference('tablePageSize', 25)
   stripedTables.value = getPreference('stripedTables', true)
 })
 
 function saveTablePreference() {
-  setPreference('tablePageSize', tablePageSize.value)
-  setPreference('stripedTables', stripedTables.value)
+  setPreferences({ tablePageSize: tablePageSize.value, stripedTables: stripedTables.value })
   toast.add({
     title: 'Table Settings Saved',
     color: 'green',

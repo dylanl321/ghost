@@ -122,6 +122,7 @@ const {
   loading,
   hasMore,
   fetch: fetchResources,
+  setParams: setResourceParams,
   fetchNextPage
 } = useConfigResources({
   environment: props.environment,
@@ -236,12 +237,14 @@ const getAttachedInstance = (row: any) => {
 }
 
 // Watch for account changes and refetch
-watch(() => props.accountId, () => {
+watch(() => props.accountId, (accountIds) => {
+  setResourceParams({ accountIds })
   fetchResources()
 })
 
 // Watch for environment changes and refetch
-watch(() => props.environment, () => {
+watch(() => props.environment, (environment) => {
+  setResourceParams({ environment })
   fetchResources()
 })
 </script>

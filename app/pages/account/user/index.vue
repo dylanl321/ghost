@@ -525,7 +525,7 @@ onMounted(async () => {
     <!-- Error State -->
     <UAlert v-else-if="error" color="red" icon="i-heroicons-exclamation-triangle">
       <template #title>Search failed</template>
-      {{ error }}
+      <template #description>{{ error }}</template>
       <template #actions>
         <UButton @click="searchForUsers(searchQuery)" variant="ghost" size="xs">
           Try Again

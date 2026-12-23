@@ -96,6 +96,12 @@ export function useConfigResources(options: UseConfigResourcesOptions = {}) {
   // Refresh current data
   const refresh = () => fetch()
 
+  // Change the base query (e.g. when the account or environment prop changes),
+  // so later fetch/fetchNextPage/refresh calls use the new values
+  const setParams = (params: Partial<ConfigResourcesQueryParams>) => {
+    Object.assign(queryParams, params)
+  }
+
   // Reset state
   const reset = () => {
     data.value = null
@@ -144,6 +150,7 @@ export function useConfigResources(options: UseConfigResourcesOptions = {}) {
     fetch,
     fetchNextPage,
     refresh,
+    setParams,
     reset,
     filterResources,
     groupBy,

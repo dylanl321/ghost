@@ -1,5 +1,5 @@
 <template>
-  <UModal v-model:open="isOpen" :ui="{ content: 'sm:max-w-2xl' }" @close="handleClose" scrollable>
+  <UModal v-model:open="isOpen" :ui="{ content: 'sm:max-w-2xl' }" scrollable @after:leave="onAfterLeave">
     <template #content>
       <UCard
         :ui="{ root: 'border-0 divide-y divide-gray-200 dark:divide-gray-700', body: 'p-0 sm:p-0', header: 'py-4 px-6 sm:px-6', footer: 'py-4 px-6 sm:px-6' }"
@@ -467,11 +467,13 @@ const props = defineProps<{
   isAdmin?: boolean
   userEmail?: string
   initialConfig?: Partial<CreateReportRequest>
+  // Bound by the parent's @submit. Declared as a prop (not an emit) so the modal can
+  // await the save and clear its loading state when the save fails.
+  onSubmit?: (data: CreateReportRequest | UpdateReportRequest) => unknown
 }>()
 
 const emit = defineEmits<{
   'update:modelValue': [value: boolean]
-  submit: [data: CreateReportRequest | UpdateReportRequest]
 }>()
 
 const isOpen = computed({
@@ -700,10 +702,12 @@ function handleFrequencyChange() {
 
 function handleClose() {
   isOpen.value = false
-  setTimeout(() => {
-    currentStep.value = 0
-    resetForm()
-  }, 300)
+}
+
+// Runs however the modal closed (buttons, Esc, overlay click) once the leave transition ends
+function onAfterLeave() {
+  currentStep.value = 0
+  resetForm()
 }
 
 function resetForm() {
@@ -740,7 +744,7 @@ function resetForm() {
   errors.value = {}
 }
 
-function handleSubmit() {
+async function handleSubmit() {
   // Parse recipients
   const recipients = props.isAdmin
     ? recipientsInput.value.split(',').map(e => e.trim()).filter(Boolean)
@@ -768,21 +772,26 @@ function handleSubmit() {
   }
 
   submitting.value = true
-  emit('submit', data)
+  try {
+    await props.onSubmit?.(data)
+  } finally {
+    submitting.value = false
+  }
 }
 
 // Load editing data or initial config if provided
-watch(() => [props.editingReport, props.initialConfig] as const, ([report, initial]) => {
+function loadFromProps(report: ScheduledReport | null | undefined, initial: Partial<CreateReportRequest> | undefined) {
   if (report) {
     // Editing existing report
     form.value = {
       reportName: report.reportName,
       description: report.description || '',
-      accounts: report.reportConfig.accounts,
+      // Copies, so edits that are cancelled don't change the report shown in the list
+      accounts: [...report.reportConfig.accounts],
       includeAI: report.reportConfig.options?.includeAI !== false, // Default to true
-      reportConfig: report.reportConfig,
-      schedule: report.schedule,
-      emailTemplate: report.emailTemplate
+      reportConfig: structuredClone(toRaw(report.reportConfig)),
+      schedule: structuredClone(toRaw(report.schedule)),
+      emailTemplate: structuredClone(toRaw(report.emailTemplate))
     }
     recipientsInput.value = report.recipients.join(', ')
     // Enable customizeBody if custom body exists
@@ -810,7 +819,16 @@ watch(() => [props.editingReport, props.initialConfig] as const, ([report, initi
       recipientsInput.value = initial.recipients.join(', ')
     }
   }
+}
+
+watch(() => [props.editingReport, props.initialConfig] as const, ([report, initial]) => {
+  loadFromProps(report, initial)
 }, { immediate: true })
+
+// The form is reset after every close, so reload it when reopened with the same props
+watch(isOpen, (open) => {
+  if (open) loadFromProps(props.editingReport, props.initialConfig)
+})
 
 // Clear body when customizeBody is disabled
 watch(customizeBody, (enabled) => {

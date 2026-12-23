@@ -71,9 +71,11 @@ interface MutationResponse<T> {
  * Composable for managing budget alert configuration
  */
 export function useAlertConfig() {
-  const config = ref<AlertConfigOverview | null>(null)
-  const loading = ref(false)
-  const error = ref<Error | null>(null)
+  // Shared across the panel and its sections: each section saves through its own
+  // useAlertConfig() call, and the refetch after a save must reach the panel's copy
+  const config = useState<AlertConfigOverview | null>('alert-config', () => null)
+  const loading = useState<boolean>('alert-config-loading', () => false)
+  const error = useState<Error | null>('alert-config-error', () => null)
   const saving = ref(false)
   const saveError = ref<Error | null>(null)
 

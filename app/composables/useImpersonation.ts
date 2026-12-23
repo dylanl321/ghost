@@ -36,7 +36,8 @@ export const useImpersonation = () => {
       if (raw) {
         const backup = JSON.parse(raw) as UserGroupState
         const store = useUserGroupStore()
-        store.$patch(backup)
+        // Function form replaces keyed maps (roleGroups, awsRoles); object form would deep-merge them
+        store.$patch(state => Object.assign(state, backup))
         sessionStorage.removeItem(BACKUP_KEY)
         logger.info('Restored admin store data from orphaned backup (page was refreshed during impersonation)')
       }
@@ -126,7 +127,7 @@ export const useImpersonation = () => {
     } catch (err) {
       // Restore backup on failure
       if (adminBackup.value) {
-        store.$patch(adminBackup.value)
+        store.$patch(state => Object.assign(state, adminBackup.value))
         sessionStorage.removeItem(BACKUP_KEY)
         adminBackup.value = null
       }
@@ -147,7 +148,7 @@ export const useImpersonation = () => {
     }
 
     const store = useUserGroupStore()
-    store.$patch(adminBackup.value)
+    store.$patch(state => Object.assign(state, adminBackup.value))
 
     sessionStorage.removeItem(BACKUP_KEY)
     adminBackup.value = null

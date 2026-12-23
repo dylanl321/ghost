@@ -780,6 +780,7 @@ defineExpose({
   viewMode,
   selectedRoleFilter,
   toggleViewMode,
+  showGroupDetails,
   loadUserAccess,
   exportDetailed,
   exportSummary,
@@ -895,8 +896,7 @@ defineExpose({
             <UDropdownMenu :items="[
               [{
                 label: 'Export Options',
-                slot: 'account',
-                disabled: true
+                type: 'label'
               }],
               [{
                 label: 'Detailed CSV',
@@ -1021,7 +1021,7 @@ defineExpose({
     <!-- Error State -->
     <UAlert v-else-if="error" color="red" icon="i-heroicons-exclamation-triangle">
       <template #title>Failed to load access</template>
-      {{ error }}
+      <template #description>{{ error }}</template>
       <template #actions>
         <UButton @click="loadUserAccess" variant="ghost" size="xs">
           Try Again

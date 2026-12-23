@@ -369,16 +369,17 @@ async function fetchData() {
         selectedUser.value = firstLog.user
       }
 
-      // Render charts after data loads
-      await nextTick()
-      if (activeTab.value === 0) renderSankeyChart()
-      if (activeTab.value === 2) renderHeatmapChart()
     }
   } catch (err) {
     logger.error('Error fetching navigation data:', err)
   } finally {
     loading.value = false
   }
+
+  // Render charts once the loading state is gone, so their containers exist
+  await nextTick()
+  if (activeTab.value === 0) renderSankeyChart()
+  if (activeTab.value === 2) renderHeatmapChart()
 }
 
 // Compute flow data for Sankey diagram (must be a DAG - no cycles)

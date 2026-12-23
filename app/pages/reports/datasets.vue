@@ -299,6 +299,7 @@
               <div class="flex-1 min-h-0 bg-gray-800 rounded-lg border border-gray-700 overflow-hidden flex flex-col">
                 <UTabs
                   :items="withIndexValues(previewTabs)"
+                  :default-value="0"
                   class="flex-1 flex flex-col min-h-0"
                   :ui="{ root: 'flex flex-col h-full min-h-0', list: 'border-b border-gray-700 bg-gray-900/30', indicator: 'bg-blue-500', content: 'flex-1 overflow-auto' }"
                   :unmount-on-hide="false"
@@ -1473,9 +1474,10 @@ async function handleTogglePause(report: ScheduledReport) {
   }
 }
 
-async function handleViewHistory(report: ScheduledReport) {
-  // TODO: Implement view history details
+function handleViewHistory(report: ScheduledReport) {
+  // Run history for every schedule lives on the History tab
   logger.info('View history for:', report.reportId)
+  activeTab.value = 2
 }
 
 function handleSaved() {

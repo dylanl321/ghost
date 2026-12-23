@@ -216,6 +216,8 @@ const selectedType = ref<NotificationType>('All')
 const selectedStatus = ref<NotificationStatus>('All')
 const search = ref('')
 const page = ref(1)
+// Back to page 1 when the filters change, or a later page can be empty
+watch([selectedType, selectedStatus, search], () => { page.value = 1 })
 const pageCount = 10
 
 const showDetailModal = ref(false)

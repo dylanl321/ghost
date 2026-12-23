@@ -5,7 +5,7 @@
       <div class="flex flex-wrap gap-4 items-end">
         <div class="flex-1 min-w-[200px]">
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Search</label>
-          <UInput v-model="filters.search" placeholder="Search by title, body, or user..." icon="i-heroicons-magnifying-glass" @keyup.enter="loadNotifications" />
+          <UInput v-model="filters.search" placeholder="Search by title, body, or user..." icon="i-heroicons-magnifying-glass" @keyup.enter="loadNotifications()" />
         </div>
         <div class="w-48">
           <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">User ID</label>

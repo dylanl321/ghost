@@ -335,6 +335,8 @@ const includeProforma = ref(true)
 const accountSearch = ref('')
 const accountFilter = ref('all')
 const currentPage = ref(1)
+// Back to page 1 when the filters change, or a later page can be empty
+watch([accountSearch, accountFilter], () => { currentPage.value = 1 })
 const itemsPerPage = 20
 
 const statusColor = (status: string) => status === 'PASS' ? 'green' : status === 'UNAVAILABLE' ? 'yellow' : 'red'

@@ -218,16 +218,15 @@
               <p class="mb-2 text-xs text-gray-500 dark:text-gray-400">
                 Every permission is read-only and covers the whole organization. Pick only what the integration calls.
               </p>
-              <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <UCheckbox
-                  v-for="scope in scopeOptions"
-                  :key="scope.value"
-                  v-model="newKeyScopes"
-                  :value="scope.value"
-                  :label="scope.label"
-                  :description="scope.help"
-                />
-              </div>
+              <!-- UCheckbox has no array v-model in Nuxt UI 4; the group keeps newKeyScopes a string[] -->
+              <UCheckboxGroup
+                v-model="newKeyScopes"
+                :items="scopeOptions"
+                value-key="value"
+                label-key="label"
+                description-key="help"
+                :ui="{ fieldset: 'grid grid-cols-1 sm:grid-cols-2 gap-2' }"
+              />
             </div>
 
             <div>

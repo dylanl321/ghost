@@ -245,7 +245,13 @@ definePageMeta({
 })
 
 const toast = useToast()
-const { setPreference, getPreference } = useUserPreferences()
+const { setPreferences, getPreference, initialized: preferencesReady } = useUserPreferences()
+
+// Preferences load asynchronously; read them once they have arrived, not at mount
+// (on a hard refresh getPreference would return the defaults, and saving would persist them)
+function onPreferencesReady(fn: () => void) {
+  watch(preferencesReady, (ready) => { if (ready) fn() }, { immediate: true })
+}
 
 // Favorites
 const {
@@ -328,16 +334,18 @@ const maxRecentAccounts = ref(10)
 const showFavoritesInSidebar = ref(true)
 const showRecentInSidebar = ref(true)
 
-onMounted(() => {
+onPreferencesReady(() => {
   maxRecentAccounts.value = getPreference('maxRecentAccounts', 10)
   showFavoritesInSidebar.value = getPreference('showFavoritesInSidebar', true)
   showRecentInSidebar.value = getPreference('showRecentInSidebar', true)
 })
 
 function saveAccountSettings() {
-  setPreference('maxRecentAccounts', maxRecentAccounts.value)
-  setPreference('showFavoritesInSidebar', showFavoritesInSidebar.value)
-  setPreference('showRecentInSidebar', showRecentInSidebar.value)
+  setPreferences({
+    maxRecentAccounts: maxRecentAccounts.value,
+    showFavoritesInSidebar: showFavoritesInSidebar.value,
+    showRecentInSidebar: showRecentInSidebar.value
+  })
   toast.add({
     title: 'Settings Saved',
     color: 'green',
