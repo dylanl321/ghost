@@ -99,8 +99,10 @@ export const errors = {
   forbidden: (event: H3Event, message = 'Forbidden') =>
     sendApiError(event, 'FORBIDDEN', message, 403),
     
+  // Accepts a resource name ("Report" -> "Report not found") or a full
+  // sentence that already says what was missing, which is used verbatim.
   notFound: (event: H3Event, resource: string) =>
-    sendApiError(event, 'NOT_FOUND', `${resource} not found`, 404),
+    sendApiError(event, 'NOT_FOUND', /\bnot found\b|\bno\b.*\bfound\b/i.test(resource) ? resource : `${resource} not found`, 404),
     
   conflict: (event: H3Event, message: string) =>
     sendApiError(event, 'CONFLICT', message, 409),
@@ -120,6 +122,17 @@ export const errors = {
       requestID: error.$metadata?.requestID
     })
   }
+}
+
+/**
+ * Read an integer query parameter such as ?limit=, falling back when it is
+ * missing or not a number and clamping it into [min, max]. Raw parseInt lets
+ * 0, negative or huge values reach DynamoDB/S3, which reject them with a 500.
+ */
+export function clampQueryInt(value: unknown, fallback: number, min: number, max: number): number {
+  const parsed = typeof value === 'number' ? value : Number.parseInt(String(value ?? ''), 10)
+  if (!Number.isFinite(parsed)) return fallback
+  return Math.min(Math.max(Math.trunc(parsed), min), max)
 }
 
 /**
@@ -160,6 +173,14 @@ export function handleAsync<T extends (...args: any[]) => Promise<any>>(fn: T): 
       // explicit numeric `statusCode` set by the caller (e.g. createError).
       if (error && typeof error.statusCode === 'number') {
         throw error
+      }
+
+      // Shared helpers (e.g. lookupAccountOptimized) throw the envelope that
+      // errors.* returned after setting the status. Answer with it as-is so a
+      // 400/404 is not rewritten into a generic 500.
+      if (error && typeof error === 'object' && error.success === false && typeof error.error?.code === 'string') {
+        if (event.node.res.statusCode < 400) setResponseStatus(event, 400)
+        return error
       }
 
       // Emit a top-level structured error event to stdout for CloudWatch

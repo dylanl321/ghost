@@ -29,6 +29,7 @@ import { getUserPreferences, updateUserPreferences } from './user-preferences'
 import { sendEmail, escapeHtml } from './email-service'
 import { notificationEmitter } from './notification-emitter'
 import { logger } from './logger'
+import { clampQueryInt } from './api-response'
 import { getUserSession } from './entra/session'
 import { createError, type H3Event } from 'h3'
 
@@ -249,7 +250,8 @@ export async function getUserNotifications(
   userId = userId.toLowerCase()
   const { tableName, environment, accountId } = await getTableInfo()
 
-  const limit = Math.min(params.limit || 20, 50)
+  // ?limit= arrives straight from the query string; DynamoDB rejects values below 1.
+  const limit = clampQueryInt(params.limit, 20, 1, 50)
 
   // Build filter expression parts
   const filterParts: string[] = []
@@ -508,7 +510,7 @@ export async function getAllNotificationsAdmin(
   }
   const { tableName, environment, accountId } = tableInfo
 
-  const limit = Math.min(params.limit || 20, 100)
+  const limit = clampQueryInt(params.limit, 20, 1, 100)
 
   // If userId is provided, query by partition key
   if (params.userId) {

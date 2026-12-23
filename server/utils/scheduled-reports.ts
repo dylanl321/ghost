@@ -101,8 +101,10 @@ export async function listUserReports(
       nextCursor: offset + limit < items.length ? String(offset + limit) : undefined
     }
   } catch (error) {
+    // Rethrow: an empty result here would show "no reports" during an outage
+    // and let enforceReportLimit wave a user past the per-user cap.
     logger.error('Error listing user reports:', error)
-    return { reports: [], total: 0 }
+    throw error
   }
 }
 

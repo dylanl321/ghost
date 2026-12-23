@@ -5,7 +5,7 @@
 
 import { defineEventHandler, getQuery } from 'h3'
 import { getUniqueDepartments } from '../../utils/account-filters'
-import { sendSuccess, errors, handleAsync } from '../../utils/api-response'
+import { sendSuccess, handleAsync } from '../../utils/api-response'
 import { registerEndpoint } from '../../plugins/swagger'
 
 // Register OpenAPI documentation
@@ -59,7 +59,6 @@ registerEndpoint('/api/accounts/departments', 'GET', {
         }
       }
     },
-    404: { $ref: '#/components/schemas/Error' },
     500: { $ref: '#/components/schemas/Error' }
   }
 })
@@ -70,10 +69,7 @@ export default defineEventHandler(handleAsync(async (event) => {
   
   const departments = await getUniqueDepartments(includeDecommissioned)
   
-  // Check if any departments were found
-  if (!departments || departments.length === 0) {
-    return errors.notFound(event, 'No departments found')
-  }
+  // An organization with no departments set is an empty list, not a missing resource.
   
-  return sendSuccess(event, departments)
+  return sendSuccess(event, departments || [])
 }))

@@ -6,13 +6,14 @@
 import { requireAdmin } from '../../../utils/user-roles'
 import { getBroadcasts } from '../../../utils/broadcast-service'
 import { logger } from '../../../utils/logger'
+import { clampQueryInt } from '../../../utils/api-response'
 
 export default defineEventHandler(async (event) => {
   await requireAdmin(event)
 
   try {
     const query = getQuery(event)
-    const limit = query.limit ? parseInt(query.limit as string) : 20
+    const limit = clampQueryInt(query.limit, 20, 1, 100)
     const lastKey = query.lastKey as string | undefined
 
     const result = await getBroadcasts(limit, lastKey)

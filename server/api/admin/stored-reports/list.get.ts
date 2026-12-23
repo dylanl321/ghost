@@ -7,6 +7,7 @@ import { listObjectsByPrefix } from '../../../utils/s3-storage'
 import { getReportDownloadUrl } from '../../../utils/s3-reports-storage'
 import { logger } from '../../../utils/logger'
 import { requireAdmin } from '../../../utils/user-roles'
+import { clampQueryInt } from '../../../utils/api-response'
 
 // Parse S3 key to extract metadata
 function parseS3Key(key: string) {
@@ -49,7 +50,7 @@ export default defineEventHandler(async (event) => {
   try {
     // Get query parameters
     const query = getQuery(event)
-    const limit = parseInt(query.limit as string) || 100
+    const limit = clampQueryInt(query.limit, 100, 1, 1000)
     const continuationToken = query.continuationToken as string | undefined
     const type = query.type as string | undefined // 'scheduled' or 'shared'
 

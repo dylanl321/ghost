@@ -5,6 +5,7 @@
 
 import { listAllReports } from '../../../utils/scheduled-reports'
 import { logger } from '../../../utils/logger'
+import { clampQueryInt } from '../../../utils/api-response'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -12,7 +13,7 @@ export default defineEventHandler(async (event) => {
 
     // Get query parameters
     const query = getQuery(event)
-    const limit = parseInt(query.limit as string) || 100
+    const limit = clampQueryInt(query.limit, 100, 1, 1000)
 
     // List all reports
     const result = await listAllReports(limit)

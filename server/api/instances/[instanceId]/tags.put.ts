@@ -72,32 +72,32 @@ registerEndpoint('/api/instances/[instanceId]/tags', 'PUT', {
               description: 'Preview changes without applying them'
             }
           },
-          required: ['action'],
-          examples: {
-            addTags: {
-              summary: 'Add new tags',
-              value: {
-                action: 'add',
-                tags: {
-                  'Name': 'web-server-01',
-                  'Environment': 'production',
-                  'Owner': 'team@company.com'
-                }
+          required: ['action']
+        },
+        examples: {
+          addTags: {
+            summary: 'Add new tags',
+            value: {
+              action: 'add',
+              tags: {
+                'Name': 'web-server-01',
+                'Environment': 'production',
+                'Owner': 'team@company.com'
               }
-            },
-            applyTemplate: {
-              summary: 'Apply management template',
-              value: {
-                action: 'apply-template',
-                template: 'development'
-              }
-            },
-            removeTags: {
-              summary: 'Remove specific tags',
-              value: {
-                action: 'remove',
-                tagKeys: ['OldTag', 'UnusedTag']
-              }
+            }
+          },
+          applyTemplate: {
+            summary: 'Apply management template',
+            value: {
+              action: 'apply-template',
+              template: 'development'
+            }
+          },
+          removeTags: {
+            summary: 'Remove specific tags',
+            value: {
+              action: 'remove',
+              tagKeys: ['OldTag', 'UnusedTag']
             }
           }
         }

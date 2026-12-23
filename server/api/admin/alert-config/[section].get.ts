@@ -42,6 +42,7 @@
  *         description: Server error
  */
 
+import { createError, defineEventHandler, getRequestURL, getRouterParam } from 'h3'
 import {
   getSettings,
   getAlertLevels,
@@ -76,7 +77,11 @@ const SECTION_HANDLERS: Record<string, () => Promise<any>> = {
 }
 
 export default defineEventHandler(async (event) => {
-  const section = getRouterParam(event, 'section')
+  // Sections that also have a PUT file (settings.put.ts, dry-run.put.ts, ...)
+  // match that static route first, which carries no router params. Read the
+  // section from the path so GET works for every section.
+  const section = getRouterParam(event, 'section') ||
+    decodeURIComponent(getRequestURL(event).pathname.replace(/\/+$/, '').split('/').pop() || '')
 
   // hasOwn: names such as "constructor" would otherwise resolve to Object.prototype
   if (!section || !Object.hasOwn(SECTION_HANDLERS, section)) {

@@ -1,6 +1,6 @@
 /**
  * Download a dataset report from execution history
- * GET /api/dataset-reports/:reportId/executions/:executionId/download
+ * GET /api/dataset-reports/:id/executions/:executionId/download
  * Returns presigned URL for downloading the report from S3
  */
 
@@ -12,7 +12,7 @@ import { getReportDownloadUrl } from '../../../../../utils/s3-reports-storage'
 
 export default defineEventHandler(async (event) => {
   try {
-    const reportId = getRouterParam(event, 'reportId')
+    const reportId = getRouterParam(event, 'id')
     const executionId = getRouterParam(event, 'executionId')
 
     if (!reportId || !executionId) {
