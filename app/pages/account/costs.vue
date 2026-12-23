@@ -43,6 +43,7 @@
                       color="neutral"
                       icon="i-heroicons-arrow-path"
                       :loading="isLoading"
+                      aria-label="Refresh account list"
                       @click="refreshData"
                     />
                   </div>
@@ -51,6 +52,7 @@
                   <div v-if="selectedAccounts.length > 0" class="px-3 py-2 border-b border-gray-200 dark:border-gray-700">
                     <UPopover mode="hover" :content="{ side: 'bottom', align: 'start', sideOffset: 4 }">
                       <button
+                        type="button"
                         class="flex items-center gap-2 w-full px-2 py-1.5 text-xs text-gray-700 dark:text-gray-300 bg-blue-50 dark:bg-blue-900/20 hover:bg-blue-100 dark:hover:bg-blue-900/30 rounded transition-colors"
                       >
                         <Icon name="i-heroicons-check-circle" class="w-3.5 h-3.5 text-blue-400" />
@@ -76,6 +78,8 @@
                                 </div>
                               </div>
                               <button
+                                type="button"
+                                :aria-label="`Remove ${formatAccountDisplayName(account)} from selection`"
                                 class="flex-shrink-0 p-0.5 rounded hover:bg-gray-100 dark:hover:bg-gray-700 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors"
                                 @click.stop="toggleAccount(getAccountKey(account))"
                               >
@@ -109,6 +113,7 @@
                     <UInput
                       v-model="searchTerm"
                       :placeholder="searchPlaceholder"
+                      aria-label="Search accounts"
                       icon="i-heroicons-magnifying-glass"
                       size="sm"
                     >
@@ -116,11 +121,14 @@
                         <div class="flex items-center gap-1">
                           <!-- Search scope indicator -->
                           <UTooltip v-if="searchTerm" :text="searchScopeTooltip">
-                            <UBadge 
-                              :color="searchScope === 'global' ? 'blue' : 'gray'" 
-                              size="xs" 
+                            <UBadge
+                              as="button"
+                              type="button"
+                              :color="searchScope === 'global' ? 'blue' : 'gray'"
+                              size="xs"
                               variant="soft"
                               class="cursor-pointer"
+                              :aria-label="searchScope === 'global' ? 'Searching all tabs. Switch to this tab only' : 'Searching this tab. Switch to all tabs'"
                               @click="toggleSearchScope"
                             >
                               {{ searchScope === 'global' ? 'All' : 'Tab' }}
@@ -134,6 +142,7 @@
                             size="xs"
                             icon="i-heroicons-x-mark-20-solid"
                             :ui="{ base: 'p-0' }"
+                            aria-label="Clear search"
                             @click="clearSearch"
                           />
                         </div>
@@ -150,8 +159,9 @@
                       </span>
                       <span v-else>
                         Found {{ searchResults.tabSpecific }} results in {{ getTabLabel(activeTab) }}
-                        <button 
+                        <button
                           v-if="searchResults.total > searchResults.tabSpecific"
+                          type="button"
                           class="ml-1 text-blue-400 hover:text-blue-300 underline" 
                           @click="searchScope = 'global'"
                         >
@@ -161,8 +171,8 @@
                     </div>
           
                     <!-- No results message -->
-                    <div v-if="searchTerm && searchResults.total === 0" class="mt-2 text-xs text-gray-600 dark:text-gray-400">
-                      No results found. <button class="text-blue-400 hover:text-blue-300 underline" @click="searchScope = 'global'">Search all tabs?</button>
+                    <div v-if="searchTerm && searchResults.total === 0" role="status" class="mt-2 text-xs text-gray-600 dark:text-gray-400">
+                      No results found. <button type="button" class="text-blue-400 hover:text-blue-300 underline" @click="searchScope = 'global'">Search all tabs?</button>
                     </div>
                   </div>
 
@@ -172,6 +182,8 @@
                       <button
                         v-for="tab in tabs"
                         :key="tab.id"
+                        type="button"
+                        :aria-pressed="activeTab === tab.id"
                         class="flex-1 px-3 py-2 text-xs font-medium border-b-2 transition-colors flex items-center justify-center gap-1"
                         :class="{
                           'text-blue-600 dark:text-blue-400 border-blue-500 dark:border-blue-400 bg-blue-50 dark:bg-blue-900/20': activeTab === tab.id,
@@ -179,7 +191,7 @@
                         }"
                         @click="activeTab = tab.id"
                       >
-                        <Icon :name="tab.icon" class="w-3 h-3" />
+                        <Icon :name="tab.icon" class="w-3 h-3" aria-hidden="true" />
                         <span class="leading-none">{{ tab.label }}</span>
                       </button>
                     </div>
@@ -201,6 +213,7 @@
                                 variant="ghost" 
                                 :color="accountSortBy !== 'cost' ? 'blue' : 'gray'"
                                 :icon="sortOptions.find(opt => opt.value === accountSortBy)?.icon || 'i-heroicons-bars-arrow-down'"
+                                :aria-label="`Sort accounts: ${sortOptions.find(opt => opt.value === accountSortBy)?.label || 'Total Cost'}`"
                                 class="p-1"
                               />
                             </UTooltip>
@@ -212,6 +225,8 @@
                                   <button
                                     v-for="option in sortOptions"
                                     :key="option.value"
+                                    type="button"
+                                    :aria-pressed="accountSortBy === option.value"
                                     class="w-full flex items-center gap-2 px-2 py-1.5 text-xs rounded hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors"
                                     :class="{ 
                                       'bg-blue-50 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300': accountSortBy === option.value,
@@ -373,18 +388,18 @@
         </div>
 
         <!-- Loading State (first load only; a refresh keeps the current view on screen) -->
-        <div v-else-if="isLoading && !hasAccounts" class="flex items-center justify-center h-full">
+        <div v-else-if="isLoading && !hasAccounts" role="status" class="flex items-center justify-center h-full">
           <div class="text-center">
-            <Icon name="i-heroicons-arrow-path" class="w-8 h-8 animate-spin text-blue-500 mx-auto mb-2" />
+            <Icon name="i-heroicons-arrow-path" class="w-8 h-8 animate-spin text-blue-500 mx-auto mb-2" aria-hidden="true" />
             <p class="text-gray-600 dark:text-gray-400">Loading cost data...</p>
           </div>
         </div>
 
         <!-- Error State -->
-        <div v-else-if="error && !hasAccounts" class="flex items-center justify-center h-full">
+        <div v-else-if="error && !hasAccounts" role="alert" class="flex items-center justify-center h-full">
           <div class="text-center">
             <Icon name="i-heroicons-exclamation-triangle" class="w-8 h-8 text-red-500 mx-auto mb-2" />
-            <p class="text-red-400">{{ error }}</p>
+            <p class="text-red-600 dark:text-red-400">{{ error }}</p>
             <UButton color="blue" variant="soft" class="mt-4" @click="refreshData">
               Try Again
             </UButton>
@@ -394,7 +409,7 @@
         <!-- Main Content -->
         <div v-else class="space-y-6">
           <!-- A failed refresh keeps the last good data and says so -->
-          <div v-if="error" class="flex items-center gap-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-4 py-3 text-sm text-red-700 dark:text-red-300">
+          <div v-if="error" role="alert" class="flex items-center gap-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-4 py-3 text-sm text-red-700 dark:text-red-300">
             <Icon name="i-heroicons-exclamation-triangle" class="w-5 h-5 flex-shrink-0" />
             <span class="flex-1">Couldn't refresh the account list: {{ error }}. Showing the last loaded data.</span>
             <UButton size="xs" color="red" variant="soft" @click="refreshData">Retry</UButton>
@@ -456,7 +471,7 @@
 
           <!-- First load: nothing to show yet -->
           <div v-if="!dataset && (isCostPending || isCostFetching) && !isTagAnalysis" class="space-y-4" aria-busy="true">
-            <div class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
+            <div role="status" class="flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400">
               <Icon name="i-heroicons-arrow-path" class="w-4 h-4 animate-spin" />
               Loading charts...
             </div>
@@ -464,7 +479,7 @@
               <div v-for="n in 4" :key="n" class="h-64 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-100 dark:bg-gray-900 animate-pulse" />
             </div>
           </div>
-          <div v-else-if="costError && !isTagAnalysis" class="bg-white dark:bg-gray-900 border border-red-200 dark:border-red-800 rounded-lg p-6 flex items-center justify-between gap-4">
+          <div v-else-if="costError && !isTagAnalysis" role="alert" class="bg-white dark:bg-gray-900 border border-red-200 dark:border-red-800 rounded-lg p-6 flex flex-wrap items-center justify-between gap-4">
             <span class="text-red-600 dark:text-red-400">{{ costError }}</span>
             <UButton color="red" variant="soft" size="sm" @click="fetchCosts({ force: true })">Try Again</UButton>
           </div>

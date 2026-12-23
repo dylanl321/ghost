@@ -23,7 +23,7 @@
             <h3 class="text-lg font-semibold text-gray-900 dark:text-white">
               {{ editingPresetId ? 'Rename Preset' : 'Save Preset' }}
             </h3>
-            <UButton color="neutral" variant="ghost" icon="i-heroicons-x-mark-20-solid" size="sm" @click="showSaveModal = false" />
+            <UButton aria-label="Close" color="neutral" variant="ghost" icon="i-heroicons-x-mark-20-solid" size="sm" @click="showSaveModal = false" />
           </div>
         </template>
 

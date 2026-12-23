@@ -2,12 +2,17 @@
   <!-- Mobile Overlay -->
   <div
     v-if="isMobile && showMobileMenu"
-    class="fixed inset-0 bg-black bg-opacity-50 z-30 md:hidden"
+    class="fixed inset-0 bg-black/50 z-30 md:hidden"
+    aria-hidden="true"
     @click="closeMobileMenu"
   ></div>
 
   <!-- Sidebar -->
-  <div
+  <!-- inert keeps the off-screen mobile drawer out of the tab order and screen readers until it opens -->
+  <aside
+    id="ghost-sidenav"
+    aria-label="Main navigation"
+    :inert="isMobile && !showMobileMenu ? true : undefined"
     class="fixed inset-y-0 left-0 bg-[var(--ghost-surface-2)] dark:bg-slate-900 border-r border-[color:var(--ghost-border)] dark:border-slate-700 flex flex-col transition-all duration-300 ease-in-out overflow-hidden shadow-sm dark:shadow-xl"
     :class="{
       // Desktop collapsed/expanded states
@@ -25,6 +30,7 @@
     }"
     @mouseenter="handleMouseEnter"
     @mouseleave="handleMouseLeave"
+    @keydown.esc="closeMobileMenu"
   >
     <!-- Logo Section -->
     <div class="border-b border-[color:var(--ghost-border)] dark:border-slate-700 flex-shrink-0">
@@ -42,7 +48,7 @@
           <div class="flex flex-col gap-1 min-w-0">
             <img
               src="@/assets/images/MS-logoWhite.png"
-              alt="Logo"
+              alt="GHOST home"
               class="h-8 w-auto flex-shrink-0 invert dark:invert-0"
             />
           </div>
@@ -61,6 +67,7 @@
             class="flex-shrink-0 transition-all duration-200 opacity-60 hover:opacity-100"
             @click="toggleSidebar"
             :title="getToggleTooltip()"
+            :aria-label="getToggleTooltip()"
           />
         </div>
 
@@ -76,7 +83,7 @@
         >
           <img
             src="@/assets/images/MS-logoWhite-icon.png"
-            alt="Logo"
+            alt=""
             class="w-8 h-8 flex-shrink-0 invert dark:invert-0"
           />
           <UIcon name="i-fa6-solid-ghost" class="h-3 w-3 text-emerald-400" />
@@ -86,7 +93,7 @@
 
     <!-- Navigation Menu -->
     <div class="flex-1 overflow-y-auto py-6 overflow-x-hidden flex flex-col">
-      <nav class="space-y-1 px-3 min-w-0 flex-shrink-0">
+      <nav aria-label="Primary" class="space-y-1 px-3 min-w-0 flex-shrink-0">
         <template v-for="(item, index) in navigationItems" :key="item.label">
           <div
             v-if="item.section && (index === 0 || navigationItems[index - 1]?.section !== item.section) && (item.section !== 'Admin' || showAdminSection)"
@@ -94,7 +101,7 @@
             :class="index === 0 ? 'mb-1' : 'mb-1 mt-5'"
           >
             <span
-              class="absolute inset-0 block px-3 text-[11px] leading-4 font-semibold uppercase text-slate-400 dark:text-slate-500 whitespace-nowrap transition-opacity duration-200"
+              class="absolute inset-0 block px-3 text-[11px] leading-4 font-semibold uppercase text-slate-500 dark:text-slate-400 whitespace-nowrap transition-opacity duration-200"
               :class="isSidebarExpanded ? 'opacity-100 delay-100' : 'opacity-0'"
             >
               {{ item.section }}
@@ -239,6 +246,7 @@
         <UTooltip text="Documentation" :kbds="[]">
           <NuxtLink
             to="/support/docs"
+            aria-label="Documentation"
             prefetch
             class="flex items-center justify-center p-2 rounded-md text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors relative group"
             :class="{
@@ -253,6 +261,7 @@
         <UTooltip text="Support" :kbds="[]">
           <NuxtLink
             to="/support"
+            aria-label="Support"
             prefetch
             class="flex items-center justify-center p-2 rounded-md text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors relative group"
             :class="{
@@ -267,6 +276,7 @@
         <UTooltip text="About" :kbds="[]">
           <NuxtLink
             to="/about"
+            aria-label="About"
             prefetch
             class="flex items-center justify-center p-2 rounded-md text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-900 dark:hover:text-white transition-colors relative group"
             :class="{
@@ -278,7 +288,7 @@
         </UTooltip>
       </div>
     </div>
-  </div>
+  </aside>
 </template>
 
 <script setup>
@@ -457,6 +467,7 @@ defineExpose({
   toggleMobileMenu: () => {
     showMobileMenu.value = !showMobileMenu.value;
   },
+  mobileMenuOpen: showMobileMenu,
   closeMobileMenu,
 });
 

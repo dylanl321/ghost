@@ -19,10 +19,10 @@
     </div>
 
     <div class="flex flex-wrap gap-4 text-xs text-gray-500 dark:text-gray-400">
-      <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-red-500" />Over budget</span>
-      <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-emerald-500" />50–100% used</span>
-      <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-blue-500" />Under 50% used</span>
-      <span class="flex items-center gap-1.5"><span class="h-2.5 w-2.5 rounded-sm bg-gray-300 dark:bg-gray-600" />No budget</span>
+      <span class="flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-sm bg-red-500" />Over budget</span>
+      <span class="flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-sm bg-emerald-500" />50–100% used</span>
+      <span class="flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-sm bg-blue-500" />Under 50% used</span>
+      <span class="flex items-center gap-1.5"><span aria-hidden="true" class="h-2.5 w-2.5 rounded-sm bg-gray-300 dark:bg-gray-600" />No budget</span>
     </div>
 
     <div v-for="group in visibleGroups" :key="group.name ?? 'all'" class="flex flex-col gap-2">
@@ -56,11 +56,13 @@
             <span class="text-lg font-bold tabular-nums text-gray-900 dark:text-white">{{ formatCurrency(tile.spend) }}</span>
             <span v-if="tile.utilization !== null" class="text-[13px] font-semibold tabular-nums" :class="textClass(tile.status)">{{ percent(tile.utilization) }}</span>
           </span>
+          <!-- Budget status is shown by color; spell it out for screen readers -->
+          <span class="sr-only">, {{ statusLabel(tile.status) }}</span>
         </button>
         <button
           v-if="group.hidden > 0"
           type="button"
-          class="flex items-center rounded-lg px-3 text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+          class="flex items-center rounded-lg px-3 outline-none focus-visible:ring-2 focus-visible:ring-primary text-xs font-medium text-gray-500 hover:bg-gray-100 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
           @click="expanded = true"
         >
           +{{ group.hidden }} smaller
@@ -147,6 +149,13 @@ const borderClass = (status: BudgetStatus) => ({
   healthy: 'border-emerald-300 dark:border-emerald-400/50',
   under: 'border-blue-300 dark:border-blue-400/50',
   'no-budget': 'border-gray-300 dark:border-gray-600'
+}[status])
+
+const statusLabel = (status: BudgetStatus) => ({
+  over: 'over budget',
+  healthy: '50 to 100% of budget used',
+  under: 'under 50% of budget used',
+  'no-budget': 'no budget'
 }[status])
 
 const textClass = (status: BudgetStatus) => ({

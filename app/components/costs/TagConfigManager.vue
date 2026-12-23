@@ -8,7 +8,7 @@
             <UIcon name="i-heroicons-adjustments-horizontal" class="w-5 h-5 text-gray-500" />
             <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Tag Settings</h2>
           </div>
-          <UButton icon="i-heroicons-x-mark" size="xs" variant="ghost" color="neutral" @click="isOpen = false" />
+          <UButton aria-label="Close tag settings" icon="i-heroicons-x-mark" size="xs" variant="ghost" color="neutral" @click="isOpen = false" />
         </div>
 
         <!-- Scrollable content -->

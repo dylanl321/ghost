@@ -94,7 +94,7 @@
                 ></div>
                 <span class="text-sm text-gray-700 dark:text-gray-300">{{ service.name }}</span>
               </div>
-              <span class="text-xs text-gray-500">{{ service.responseTime }}</span>
+              <span class="text-xs text-gray-600 dark:text-gray-400">{{ service.responseTime }}</span>
             </div>
           </div>
         </UCard>

@@ -22,8 +22,9 @@
                 v-for="option in dashboardScopeOptions"
                 :key="option.value"
                 type="button"
-                class="rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150"
+                class="rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                 :class="dashboardScope === option.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-300 hover:text-white'"
+                :aria-pressed="dashboardScope === option.value"
                 @click="handleScopeChange(option.value)"
               >
                 {{ option.label }}
@@ -34,8 +35,9 @@
                 v-for="option in dashboardDateRangeOptions"
                 :key="option.value"
                 type="button"
-                class="rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150"
+                class="rounded-md px-2.5 py-1 text-xs font-medium transition-all duration-150 outline-none focus-visible:ring-2 focus-visible:ring-emerald-400"
                 :class="dashboardDateRange === option.value ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-300 hover:text-white'"
+                :aria-pressed="dashboardDateRange === option.value"
                 @click="handleDateRangeChange(option.value)"
               >
                 {{ option.label }}
@@ -61,6 +63,7 @@
                 label="Customize"
               />
               <span v-if="!customizeDashboardSeen"
+                aria-hidden="true"
                 class="absolute -top-1 -right-1 flex h-2.5 w-2.5">
                 <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-primary-400 opacity-75" />
                 <span class="relative inline-flex rounded-full h-2.5 w-2.5 bg-primary-500" />
@@ -110,7 +113,7 @@
     </ClientOnly>
 
     <!-- Error Alert -->
-    <UAlert v-if="fetchError" color="red" icon="i-heroicons-exclamation-triangle" variant="soft">
+    <UAlert v-if="fetchError" role="alert" color="red" icon="i-heroicons-exclamation-triangle" variant="soft">
       <template #title>{{ fetchError }}</template>
       <template #description>
         <UButton @click="fetchOverview()" size="sm" color="red" variant="outline" class="mt-2">

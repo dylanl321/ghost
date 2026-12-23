@@ -9,10 +9,11 @@
         <span class="text-xs text-gray-600 dark:text-gray-400">{{ showProforma ? 'Proforma' : 'Billable' }}</span>
         <USwitch
           v-model="showProforma"
+          aria-label="Show Proforma costs"
           @update:model-value="handleToggle"
         />
         <UTooltip text="Learn about Billable vs Pro-forma data">
-          <NuxtLink to="/support/docs?topic=proforma-vs-billable" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+          <NuxtLink to="/support/docs?topic=proforma-vs-billable" aria-label="Learn about Billable vs Pro-forma data" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
             <UIcon name="i-heroicons-question-mark-circle" class="w-4 h-4" />
           </NuxtLink>
         </UTooltip>

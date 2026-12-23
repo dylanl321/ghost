@@ -1,7 +1,7 @@
 <template>
   <UPopover mode="hover" :content="{ side: 'bottom', align: 'start' }">
     <UTooltip text="Cost Settings" :content="{ side: 'top' }">
-      <UButton
+      <UButton aria-label="Cost settings"
         data-tour="costs-settings"
         size="sm"
         variant="ghost"

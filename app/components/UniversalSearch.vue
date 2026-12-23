@@ -1,10 +1,11 @@
 <template>
-  <div ref="container" class="relative w-80">
+  <div ref="container" class="relative w-full">
     <!-- Search input -->
     <div class="flex items-center gap-1">
       <UInput
         v-model="query"
         placeholder="Search users or accounts..."
+        aria-label="Search users or accounts"
         icon="i-heroicons-magnifying-glass"
         class="flex-1"
         data-search-input
@@ -15,7 +16,7 @@
         @keydown.enter.prevent="selectFirstResult"
       />
       <UTooltip text="Learn how to use Universal Search">
-        <NuxtLink to="/support/docs?topic=universal-search" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+        <NuxtLink to="/support/docs?topic=universal-search" aria-label="How to use Universal Search" class="hidden sm:inline-flex text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
           <UIcon name="i-heroicons-question-mark-circle" class="w-4 h-4" />
         </NuxtLink>
       </UTooltip>
@@ -24,16 +25,16 @@
     <!-- Results dropdown -->
     <div
       v-if="showResults && (results.length || loading || searched)"
-      class="absolute z-50 mt-1 w-full rounded-lg shadow-lg p-2 max-h-[25rem] overflow-y-auto border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
+      class="absolute z-50 mt-1 w-full max-sm:fixed max-sm:inset-x-4 max-sm:top-16 max-sm:w-auto rounded-lg shadow-lg p-2 max-h-[25rem] overflow-y-auto border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800"
     >
       <!-- Loading indicator -->
-      <div v-if="loading" class="px-2 py-2 text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2">
+      <div v-if="loading" role="status" class="px-2 py-2 text-sm text-gray-500 dark:text-gray-400 flex items-center gap-2">
         <UIcon name="i-heroicons-arrow-path" class="animate-spin w-4 h-4" />
         Searching...
       </div>
 
       <!-- No results -->
-      <div v-else-if="!results.length" class="px-2 py-2 text-sm text-gray-500 dark:text-gray-400">
+      <div v-else-if="!results.length" role="status" class="px-2 py-2 text-sm text-gray-500 dark:text-gray-400">
         No users or accounts match "{{ searchedQuery }}"
       </div>
 

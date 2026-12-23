@@ -6,7 +6,7 @@
     <NuxtLink to="/account/explorer">
       <UButton icon="i-heroicons-magnifying-glass" size="xs" color="emerald" variant="soft">Search Accounts</UButton>
     </NuxtLink>
-    <UButton icon="i-heroicons-x-mark" color="neutral" variant="ghost" size="xs" @click="handleDismiss" class="flex-shrink-0" />
+    <UButton icon="i-heroicons-x-mark" color="neutral" variant="ghost" size="xs" aria-label="Dismiss quick start" @click="handleDismiss" class="flex-shrink-0" />
   </div>
 
   <div
@@ -95,6 +95,7 @@
         color="neutral"
         variant="ghost"
         size="xs"
+        aria-label="Dismiss quick start"
         @click="handleDismiss"
         class="flex-shrink-0"
       />

@@ -3,38 +3,39 @@
     <!-- Tab Navigation: one row, scrolls sideways on narrow screens -->
     <div class="border-b border-gray-200 dark:border-gray-700 mb-4" data-tour="chart-tabs">
       <nav class="-mb-px flex gap-x-5 overflow-x-auto" aria-label="Chart Tabs">
-        <button
-          v-for="tab in tabs"
-          :key="tab.id"
-          type="button"
-          :aria-current="activeTab === tab.id ? 'page' : undefined"
-          :class="[
-            activeTab === tab.id
-              ? 'border-primary-500 text-primary-600 dark:text-primary-400'
-              : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300',
-            'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-0.5 py-2.5 text-sm font-medium transition-colors duration-150'
-          ]"
-          @click="activeTab = tab.id"
-        >
-          <UIcon v-if="tab.icon" :name="tab.icon" class="h-4 w-4" />
-          <span class="hidden sm:inline">{{ tab.label }}</span>
-          <span class="sm:hidden">{{ tab.shortLabel || tab.label }}</span>
+        <!-- The docs badge link sits beside the tab button, not inside it (no nested interactive controls) -->
+        <div v-for="tab in tabs" :key="tab.id" class="inline-flex shrink-0 items-center gap-1.5">
+          <button
+            type="button"
+            :aria-current="activeTab === tab.id ? 'page' : undefined"
+            :class="[
+              activeTab === tab.id
+                ? 'border-primary-500 text-primary-600 dark:text-primary-400'
+                : 'border-transparent text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 hover:border-gray-300',
+              'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap border-b-2 px-0.5 py-2.5 text-sm font-medium transition-colors duration-150 outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-t'
+            ]"
+            @click="activeTab = tab.id"
+          >
+            <UIcon v-if="tab.icon" :name="tab.icon" class="h-4 w-4" aria-hidden="true" />
+            <span class="hidden sm:inline">{{ tab.label }}</span>
+            <span class="sm:hidden">{{ tab.shortLabel || tab.label }}</span>
+            <span
+              v-if="tab.badge && !tab.badgeTooltip"
+              class="inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"
+            >
+              {{ tab.badge }}
+            </span>
+          </button>
           <UTooltip v-if="tab.badge && tab.badgeTooltip" :text="tab.badgeTooltip">
             <NuxtLink
               :to="tab.badgeLink || '/support/docs?topic=proforma-vs-billable'"
+              :aria-label="`${tab.badge}: ${tab.badgeTooltip}`"
               class="inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 transition-colors hover:bg-gray-200 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
-              @click.stop
             >
               {{ tab.badge }}
             </NuxtLink>
           </UTooltip>
-          <span
-            v-else-if="tab.badge"
-            class="inline-flex items-center rounded bg-gray-100 px-1.5 py-0.5 text-[11px] font-medium text-gray-600 dark:bg-gray-800 dark:text-gray-300"
-          >
-            {{ tab.badge }}
-          </span>
-        </button>
+        </div>
       </nav>
     </div>
 

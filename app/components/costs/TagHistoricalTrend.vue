@@ -25,7 +25,7 @@
         </h3>
         <span class="text-xs text-gray-500 dark:text-gray-400">Billable Unblended</span>
         <UTooltip text="Export trend data as CSV">
-          <UButton
+          <UButton aria-label="Export trend data as CSV"
             icon="i-heroicons-arrow-down-tray"
             color="neutral"
             variant="ghost"

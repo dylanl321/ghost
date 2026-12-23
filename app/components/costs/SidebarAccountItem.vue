@@ -8,6 +8,7 @@
       <input
         type="checkbox"
         :checked="selected"
+        :aria-label="`Select ${account.accountName || account.projectName || account.name || account.pepCloudRecordName || account.pepEnvironmentName || account.accountAlias || account.accountId || 'account'}`"
         class="w-3 h-3 text-blue-600 bg-white dark:bg-gray-700 border-gray-300 dark:border-gray-600 rounded"
         @change="$emit('toggle', accountKey)"
         @click.stop

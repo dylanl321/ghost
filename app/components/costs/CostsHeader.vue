@@ -6,7 +6,7 @@
         <!-- Scope picker (the account selector), supplied by the page -->
         <slot name="scope" />
         <UTooltip text="Learn how to use the Cost Dashboard">
-          <NuxtLink to="/support/docs?topic=cost-dashboard-guide" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
+          <NuxtLink to="/support/docs?topic=cost-dashboard-guide" aria-label="Cost Dashboard guide" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300">
             <UIcon name="i-heroicons-question-mark-circle" class="w-5 h-5" />
           </NuxtLink>
         </UTooltip>
@@ -24,10 +24,12 @@
         <!-- Alert severity badges -->
         <button
           v-if="alertsCount && alertsCount > 0"
+          type="button"
           class="inline-flex items-center gap-2 px-3 py-1 rounded-full text-xs font-medium transition-colors bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700"
           @click="emit('view-alerts')"
         >
-          <UIcon name="i-heroicons-bell-alert" class="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" />
+          <UIcon name="i-heroicons-bell-alert" class="w-3.5 h-3.5 text-gray-500 dark:text-gray-400" aria-hidden="true" />
+          <span class="sr-only">Budget alerts:</span>
           <span v-if="alertsBySeverity?.critical" class="inline-flex items-center gap-1 text-red-600 dark:text-red-400">
             {{ alertsBySeverity.critical }} critical
           </span>
@@ -51,6 +53,7 @@
             value-key="value"
             label-key="label"
             size="xs"
+            aria-label="Cost data mode"
             :search-input="false"
           />
         </div>
@@ -104,6 +107,7 @@
           v-model="modelSelectedTimeframe"
           :items="timeframeOptions"
           placeholder="Time Period"
+          aria-label="Time period"
           value-key="value"
           label-key="label"
           :search-input="false"
@@ -117,6 +121,7 @@
           :color="modelCompare ? 'blue' : 'gray'"
           :variant="modelCompare ? 'soft' : 'ghost'"
           icon="i-heroicons-arrows-right-left"
+          :aria-pressed="modelCompare"
           @click="modelCompare = !modelCompare"
         >
           Compare
@@ -138,6 +143,7 @@
                 variant="ghost"
                 icon="i-heroicons-x-mark-20-solid"
                 size="sm"
+                aria-label="Close"
                 @click="showShareLinkModal = false"
               />
             </div>
@@ -145,7 +151,7 @@
 
           <div class="p-6 space-y-4">
             <!-- Loading State -->
-            <div v-if="shareLoading" class="flex items-center justify-center py-8">
+            <div v-if="shareLoading" role="status" class="flex items-center justify-center py-8">
               <div class="text-center">
                 <UIcon name="i-heroicons-arrow-path" class="w-6 h-6 animate-spin text-blue-500 mx-auto mb-2" />
                 <p class="text-sm text-gray-600 dark:text-gray-400">Creating share link...</p>
@@ -154,15 +160,16 @@
 
             <!-- Success State -->
             <div v-else-if="generatedShareUrl && !shareError" class="space-y-4">
-              <div class="flex items-center gap-2 text-green-400">
-                <UIcon name="i-heroicons-check-circle" class="w-5 h-5" />
+              <div role="status" class="flex items-center gap-2 text-green-700 dark:text-green-400">
+                <UIcon name="i-heroicons-check-circle" class="w-5 h-5" aria-hidden="true" />
                 <span class="text-sm font-medium">Share link created successfully!</span>
               </div>
 
               <div class="space-y-2">
-                <label class="text-sm font-medium text-gray-700 dark:text-gray-300">Share URL</label>
+                <label for="cost-share-url" class="text-sm font-medium text-gray-700 dark:text-gray-300">Share URL</label>
                 <div class="flex gap-2">
                   <UInput
+                    id="cost-share-url"
                     :model-value="generatedShareUrl"
                     readonly
                     class="flex-1"

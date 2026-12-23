@@ -178,7 +178,7 @@
       </div>
       
       <div class="flex items-center gap-2">
-        <UButton
+        <UButton aria-label="Previous page"
           icon="i-heroicons-chevron-left"
           color="neutral"
           variant="ghost"
@@ -200,7 +200,7 @@
           </UButton>
         </div>
         
-        <UButton
+        <UButton aria-label="Next page"
           icon="i-heroicons-chevron-right"
           color="neutral"
           variant="ghost"

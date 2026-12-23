@@ -18,6 +18,7 @@
           size="sm"
           :icon="sidebarCollapsed ? 'i-heroicons-chevron-right' : 'i-heroicons-chevron-left'"
           :title="sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+          :aria-label="sidebarCollapsed ? 'Expand admin sidebar' : 'Collapse admin sidebar'"
           @click="toggleSidebar"
         />
       </div>

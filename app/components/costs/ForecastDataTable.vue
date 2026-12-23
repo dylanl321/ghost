@@ -59,7 +59,7 @@
         
         <!-- Expand/Collapse All for Grouped View -->
         <div v-if="viewMode === 'grouped' && groupBy" class="flex gap-1">
-          <UButton
+          <UButton aria-label="Expand all groups"
             size="xs"
             variant="ghost"
             color="neutral"
@@ -67,7 +67,7 @@
             @click="expandAllGroups"
             title="Expand all groups"
           />
-          <UButton
+          <UButton aria-label="Collapse all groups"
             size="xs"
             variant="ghost"
             color="neutral"
@@ -312,7 +312,7 @@
                       <span>{{ item.accountId }}</span>
                     </div>
                   </div>
-                  <UButton
+                  <UButton :aria-label="expandedRows.has(item.id) ? 'Hide details' : 'Show details'" :aria-expanded="expandedRows.has(item.id)"
                     size="xs"
                     variant="ghost"
                     :icon="expandedRows.has(item.id) ? 'i-heroicons-chevron-up' : 'i-heroicons-chevron-down'"

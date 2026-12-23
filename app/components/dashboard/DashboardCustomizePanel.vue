@@ -19,7 +19,7 @@
           <UIcon name="i-heroicons-cog-6-tooth" class="w-5 h-5 text-gray-500" />
           <h2 class="text-lg font-semibold text-gray-900 dark:text-white">Customize Dashboard</h2>
         </div>
-        <UButton icon="i-heroicons-x-mark" size="xs" variant="ghost" color="neutral" @click="isOpen = false" />
+        <UButton aria-label="Close customize panel" icon="i-heroicons-x-mark" size="xs" variant="ghost" color="neutral" @click="isOpen = false" />
       </div>
 
       <!-- Content -->
