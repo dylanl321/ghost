@@ -290,7 +290,13 @@
 </template>
 
 <script setup lang="ts">
-import * as echarts from 'echarts'
+// Register only what this view draws; the full 'echarts' entry adds ~1.1 MB (380 KB gzip)
+import * as echarts from 'echarts/core'
+import { SankeyChart, HeatmapChart } from 'echarts/charts'
+import { TooltipComponent, GridComponent, VisualMapComponent } from 'echarts/components'
+import { CanvasRenderer } from 'echarts/renderers'
+
+echarts.use([SankeyChart, HeatmapChart, TooltipComponent, GridComponent, VisualMapComponent, CanvasRenderer])
 
 const logger = createLogger('UserJourneyVisualizer')
 

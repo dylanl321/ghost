@@ -5,7 +5,6 @@
 
 import type { NormalizedDataset } from '~/types/costs'
 import type { AccountBomData } from '#shared/utils/bom-sheet-builder'
-import { exportSingleBom, exportMultipleBoms } from '~/utils/export/bom-xlsx-writer'
 
 const logger = createLogger('BomExport')
 
@@ -39,18 +38,19 @@ export const useBomExport = (dataset: NormalizedDataset) => {
     params.set('accountIds', accountId)
 
     try {
-      // Fetch 12-month forecast (starts from first of next month)
-      const response: any = await globalThis.$fetch(`/api/costs/forecast?${params.toString()}`)
-      const results = response?.data?.forecast?.forecastResultsByTime || []
-
-      // Also fetch current month remainder
+      // The 12-month forecast (starts from first of next month) and the current
+      // month remainder are independent, so request them together
       const currentMonthParams = new URLSearchParams()
       currentMonthParams.set('period', 'current-month-remainder')
       currentMonthParams.set('granularity', 'MONTHLY')
       currentMonthParams.set('proforma', String(dataset.mode === 'proforma'))
       currentMonthParams.set('accountIds', accountId)
 
-      const currentMonthResponse: any = await globalThis.$fetch(`/api/costs/forecast?${currentMonthParams.toString()}`)
+      const [response, currentMonthResponse]: any[] = await Promise.all([
+        globalThis.$fetch(`/api/costs/forecast?${params.toString()}`),
+        globalThis.$fetch(`/api/costs/forecast?${currentMonthParams.toString()}`)
+      ])
+      const results = response?.data?.forecast?.forecastResultsByTime || []
       const currentMonthResults = currentMonthResponse?.data?.forecast?.forecastResultsByTime || []
 
       // Add current month remainder to position 0
@@ -150,6 +150,8 @@ export const useBomExport = (dataset: NormalizedDataset) => {
     }
 
     try {
+      // Load the XLSX writer only when exporting, so it stays out of the costs page bundle
+      const { exportSingleBom, exportMultipleBoms } = await import('~/utils/export/bom-xlsx-writer')
       if (selectedAccounts.length === 1) {
         // Single account export
         const bomData = await prepareBomData(selectedAccounts[0])

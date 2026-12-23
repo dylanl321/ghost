@@ -9,6 +9,8 @@ export interface EnclaveState {
 // This only gets checked when the user first "loads" the website (e.g. first visit, hard refresh, new tab, etc.). This is done via the "init-check.client.ts" custom plugin.
 const timeToLiveSeconds = 60 * 60 * 24
 
+let inflightInitialize: Promise<void> | null = null
+
 export const useEnclaveStore = defineStore('enclaveStore', {
   state: (): EnclaveState => ({
     lastFetch: null,
@@ -30,6 +32,16 @@ export const useEnclaveStore = defineStore('enclaveStore', {
         return
       }
 
+      // The startup plugin and pages can both ask while the store is empty;
+      // share one request instead of reading the whole account list twice
+      if (inflightInitialize) return inflightInitialize
+      inflightInitialize = this.fetchEnclaves().finally(() => {
+        inflightInitialize = null
+      })
+      return inflightInitialize
+    },
+
+    async fetchEnclaves() {
       logger.info('Initializing enclaves')
 
       const json = await $fetch('/api/accounts/list?includeDecommissioned=true')
