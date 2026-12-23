@@ -7,8 +7,7 @@
 import type { NormalizedDataset } from '~/types/costs'
 import type {
   SheetConfig,
-  ColumnConfig,
-  ExportMetadata
+  ColumnConfig
 } from '#shared/types/export'
 
 /**
@@ -464,7 +463,7 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
       const monthKey = month.month // Format: YYYY-MM
       if (!monthKey.startsWith(String(currentYear))) return // Only current year
 
-      let cost = 0
+      let cost: number
       if (usingFilteredHistorical) {
         cost = month.cost || 0
       } else if (filterBySelection && month.accountBreakdown && Array.isArray(month.accountBreakdown)) {
@@ -1091,7 +1090,7 @@ function createProformaBillableAccountSheet(data: any[]): SheetConfig | null {
       const monthNum = parseInt(month.month?.split('-')[1] || '0') - 1 // 0-11
 
       if (year === currentYear && monthNum < currentMonthIndex) {
-        let cost = 0
+        let cost: number
         if (usingFilteredHistorical) {
           cost = month.cost || 0
         } else if (filterBySelection && month.accountBreakdown && Array.isArray(month.accountBreakdown)) {

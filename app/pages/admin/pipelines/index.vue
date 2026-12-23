@@ -272,7 +272,6 @@
 
 <script setup lang="ts">
 import { parseGitLabUrl } from '~/utils/gitlab-url-parser'
-const { fetchPipelineSummary, fetchPipelineTimeline } = usePipelineData()
 
 // Direct imports of components (Nuxt auto-import not working for subdirectories)
 import PipelinesResourceSearchPanel from '~/components/pipelines/ResourceSearchPanel.vue'
@@ -281,6 +280,8 @@ import PipelinesActivityHeatMap from '~/components/pipelines/ActivityHeatMap.vue
 import PipelinesAccountPerformanceChart from '~/components/pipelines/AccountPerformanceChart.vue'
 import PipelinesRepositoryBreakdownTable from '~/components/pipelines/RepositoryBreakdownTable.vue'
 import PipelinesAuthorSelector from '~/components/pipelines/AuthorSelector.vue'
+
+const { fetchPipelineSummary, fetchPipelineTimeline } = usePipelineData()
 
 const logger = createLogger('Index')
 

@@ -416,7 +416,7 @@
         </template>
         <div class="flex flex-wrap gap-2">
           <UBadge
-            v-for="(account, index) in (showAllAccounts ? accountsList : accountsList.slice(0, 20))"
+            v-for="account in (showAllAccounts ? accountsList : accountsList.slice(0, 20))"
             :key="account"
             color="neutral"
             variant="soft"
@@ -589,8 +589,6 @@
 </template>
 
 <script setup lang="ts">
-import { parseGitLabUrl } from '~/utils/gitlab-url-parser'
-
 const logger = createLogger('Pipeline Details')
 
 // Admin-only access control
@@ -604,7 +602,6 @@ definePageMeta({
 const route = useRoute()
 const repoId = route.params.repoId as string
 const pipelineId = route.params.pipelineId as string
-const projectName = repoId // Now using project name directly as the URL parameter
 
 // Computed property for repository path display
 const repositoryPath = computed(() => {

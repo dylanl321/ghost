@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, onMounted, watch } from 'vue'
-import { exportUsersToCSV, exportFilteredUsersToCSV, exportEnhancedUserAccessToCSV } from '~/utils/csvExport'
+import { exportUsersToCSV, exportFilteredUsersToCSV } from '~/utils/csvExport'
 import { convertToUsernameSlug } from '~/utils/userUtils'
 import UserAvatar from '~/components/ui/UserAvatar.vue'
 
@@ -39,12 +39,12 @@ const showOnlyAwsUsers = ref(false)
 
 // Composables
 const { user } = useOidcAuth()
-const { searchUsers, fetchUserProfile, fetchUserMemberOf } = useGraphApi()
+const { searchUsers, fetchUserMemberOf } = useGraphApi()
 const { parseAwsGroupName, sortRolesByPriority } = useAwsGroupParser()
 const { getUserTags, batchGetUserTags } = useGroupMembers()
 const awsAccountsStore = useAwsAccountsStore()
 const { isAdmin } = useUserRoles()
-const { startImpersonation, isLoading: impersonationLoading } = useImpersonation()
+const { startImpersonation } = useImpersonation()
 
 // Track which user is currently being impersonated (for loading state)
 const impersonatingUpn = ref<string | null>(null)
@@ -345,12 +345,6 @@ const handleExportCSV = () => {
                     searchQuery.value.trim() !== '' ||
                     showOnlyAwsUsers.value
 
-  const accountInfo = {
-    id: 'organization-search',
-    name: 'Organization User Search',
-    isGovCloud: false
-  }
-
   // Use the simple, reliable export functions instead of the complex enhanced ones
   if (hasFilters) {
     const filterInfo = {
@@ -358,17 +352,9 @@ const handleExportCSV = () => {
       selectedRole: selectedRole.value || undefined
     }
     
-    exportFilteredUsersToCSV(exportData, filterInfo, accountInfo, {
-      filename: `organization-users-filtered-${new Date().toISOString().split('T')[0]}.csv`,
-      includeHeaders: true,
-      dateFormat: 'short'
-    })
+    exportFilteredUsersToCSV(exportData, filterInfo, `organization-users-filtered-${new Date().toISOString().split('T')[0]}.csv`)
   } else {
-    exportUsersToCSV(exportData, accountInfo, {
-      filename: `organization-users-complete-${new Date().toISOString().split('T')[0]}.csv`,
-      includeHeaders: true,
-      dateFormat: 'short'
-    })
+    exportUsersToCSV(exportData, `organization-users-complete-${new Date().toISOString().split('T')[0]}.csv`)
   }
 }
 

@@ -2,7 +2,7 @@ import { computed } from 'vue'
 import type { Ref } from 'vue'
 import type { NormalizedDataset } from '~/types/costs'
 import type { Scenario } from '~/composables/useCostScenario'
-import { getAnnualBudgetArray, hasPerMonthBudget } from '#shared/utils/budget-utils'
+import { getAnnualBudgetArray } from '#shared/utils/budget-utils'
 import { unwrapCostData, getResultsByTime, getAccountsFromAnalysis, unwrapByMode, buildAccountToGroupMap, extractForecastTotal } from '~/utils/cost-data-unwrap'
 import { buildGroupTrendData } from '~/utils/group-trend-extractor'
 import { accountMatchesScope, resolveCurrentMonthProjection } from '~/utils/year-end-projection'
@@ -13,7 +13,6 @@ const MASTER_ACCOUNT_CHARGE_THRESHOLD = 100_000
 const TOP_SERVICES_LIMIT = 8
 const TOP_ACCOUNTS_LIMIT = 5
 const MAX_ACCOUNTS_FOR_BUDGET = 20
-const MAX_ACCOUNTS_FOR_HEATMAP = 20
 const MAX_ACCOUNTS_FOR_PROFORMA = 20
 const LOB_MIN_TOTAL_THRESHOLD = 1_000
 const DEPT_MIN_TOTAL_THRESHOLD = 500
@@ -60,7 +59,6 @@ export const useChartRegistry = (args: {
         if (!summary) return null
 
         // Handle API response wrapper
-        const actualData = unwrapCostData(dataset, 'summary')
         const resultsByTime = getResultsByTime(dataset, 'summary')
 
 
@@ -137,7 +135,7 @@ export const useChartRegistry = (args: {
           totals.push(totalForDate)
           masterAccountData.push(masterAccountCost)
 
-          perAccountMap.forEach((arr, key) => {
+          perAccountMap.forEach((arr, _key) => {
             if (arr.length < dates.length) arr.push(0)
           })
         })
@@ -231,8 +229,6 @@ export const useChartRegistry = (args: {
           return []
         }
 
-        const actualData = unwrapCostData(dataset, 'services')
-        const selectedAccounts = dataset.accounts || []
 
 
 
@@ -690,10 +686,6 @@ export const useChartRegistry = (args: {
             const difference = proformaCost - billableCost
             const percentChange = billableCost > 0 ? (difference / billableCost) * 100 : 0
 
-            // Debug first few accounts
-            if (billableAccounts.indexOf(account) < 3) {
-            }
-
             return {
               accountId: account.accountId,
               accountName: account.accountName || account.accountId,
@@ -945,7 +937,7 @@ export const useChartRegistry = (args: {
         // Distribute forecast proportionally based on current spending
         const totalCurrent = Array.from(accountMap.values()).reduce((sum, acc) => sum + acc.current, 0)
         
-        accountMap.forEach((data, accountId) => {
+        accountMap.forEach((data, _accountId) => {
           if (totalCurrent > 0 && totalForecast > 0) {
             data.forecast = totalForecast * (data.current / totalCurrent)
           } else {
@@ -1285,13 +1277,11 @@ export const useChartRegistry = (args: {
       extractor: (dataset) => {
         const summary = dataset.summary as any
         const forecast = dataset.forecast as any
-        const analysis = dataset.analysis as any
         
         if (!summary) {
           return null
         }
 
-        const summaryData = unwrapCostData(dataset, 'summary')
         const analysisData = unwrapCostData(dataset, 'analysis')
         
         // Get time-series data for daily spending
@@ -1343,30 +1333,19 @@ export const useChartRegistry = (args: {
         // Handle the nested structure from the API response
         // The API returns: { data: { period: {...}, forecast: { total, forecastResultsByTime }, note: "..." } }
         let forecastResults: any[] = []
-        let forecastTotal = 0
         
         // Try multiple paths to find the forecast data
         if (forecastResponse?.forecast?.forecastResultsByTime) {
           forecastResults = forecastResponse.forecast.forecastResultsByTime
-          if (forecastResponse.forecast.total?.Amount) {
-            forecastTotal = parseFloat(forecastResponse.forecast.total.Amount)
-          }
         } else if (forecastResponse?.data?.forecast?.forecastResultsByTime) {
           forecastResults = forecastResponse.data.forecast.forecastResultsByTime
-          if (forecastResponse.data.forecast.total?.Amount) {
-            forecastTotal = parseFloat(forecastResponse.data.forecast.total.Amount)
-          }
         } else if (forecastResponse?.forecastResultsByTime) {
           forecastResults = forecastResponse.forecastResultsByTime
-          if (forecastResponse.total?.Amount) {
-            forecastTotal = parseFloat(forecastResponse.total.Amount)
-          }
         }
         
         
         // Build a map of forecast values by date
         const forecastByDate = new Map<string, number>()
-        let totalForecastAmount = 0
         
         if (forecastResults && forecastResults.length > 0) {
           forecastResults.forEach((period: any) => {
@@ -1394,14 +1373,9 @@ export const useChartRegistry = (args: {
               forecastValue = parseFloat(period.PredictionMean)
             }
             
-            // Debug first few forecast values
-            if (forecastByDate.size < 3) {
-            }
-            
             // Account filtering is now done at the API level, so we get the correct forecast values
             
             forecastByDate.set(dayLabel, forecastValue)
-            totalForecastAmount += forecastValue
           })
         }
         
@@ -1547,7 +1521,6 @@ export const useChartRegistry = (args: {
           : (dataset.orgWideHistorical || dataset.historical) as any
         const yearEndForecast = dataset.yearEndForecast as any
         const currentMonthForecast = dataset.forecast as any // Current month remainder forecast
-        const summary = dataset.summary as any
         const mode = dataset.mode || 'proforma'
 
 
@@ -1571,21 +1544,6 @@ export const useChartRegistry = (args: {
         } else {
           // Old format: data directly without billable/proforma wrapper
           historicalData = rawHistoricalData
-        }
-
-        // Handle summary data structure difference between modes
-        const rawSummaryData = summary?.data || summary
-        let summaryData: any
-
-        if (mode === 'proforma' && rawSummaryData?.proforma) {
-          // Proforma mode: use proforma.accounts and proforma.summary
-          summaryData = rawSummaryData.proforma
-        } else if (mode === 'billable' || !rawSummaryData?.proforma) {
-          // Standard mode: use accounts and summary directly
-          summaryData = rawSummaryData
-        } else {
-          // Fallback
-          summaryData = rawSummaryData
         }
 
         // API now always returns forecast in consistent structure for both modes
@@ -1619,7 +1577,7 @@ export const useChartRegistry = (args: {
         monthlyBreakdown.forEach((month: any) => {
           const monthKey = month.month // Format: YYYY-MM
 
-          let cost = 0
+          let cost: number
 
           if (usingScopedHistorical) {
             // The historical endpoint was requested with the effective account scope.
@@ -1690,7 +1648,7 @@ export const useChartRegistry = (args: {
           const forecastByTime = forecastData.forecast.forecastResultsByTime
 
 
-          forecastByTime.forEach((period: any, idx: number) => {
+          forecastByTime.forEach((period: any, _idx: number) => {
             const dateStr = period?.TimePeriod?.Start || ''
             if (!dateStr) {
               return
@@ -1714,22 +1672,14 @@ export const useChartRegistry = (args: {
               if (period?.PredictionIntervalUpperBound && period?.PredictionIntervalLowerBound) {
                 upper = parseFloat(period.PredictionIntervalUpperBound)
                 lower = parseFloat(period.PredictionIntervalLowerBound)
-              } else {
               }
 
 
               forecastValues[monthIndex] = meanValue
               upperBound[monthIndex] = upper
               lowerBound[monthIndex] = lower
-            } else if (year === currentYear) {
             }
           })
-
-          // Specifically check for December
-          const decemberHasForecast = forecastValues[11] !== null
-          if (decemberHasForecast) {
-          }
-        } else {
         }
 
         // Calculate budget data for the budget line using per-month PEP data when available
@@ -1824,7 +1774,7 @@ export const useChartRegistry = (args: {
           const forecastByTime = forecastData.forecast.forecastResultsByTime
 
 
-          forecastByTime.forEach((period: any, idx: number) => {
+          forecastByTime.forEach((period: any, _idx: number) => {
             const dateStr = period?.TimePeriod?.Start || ''
             if (!dateStr) return
 
@@ -1838,10 +1788,8 @@ export const useChartRegistry = (args: {
             // Only include forecasts for next year
             if (year === nextYear && meanValue > 0) {
               nextYearForecasts[monthIndex] = meanValue
-            } else if (year === nextYear) {
             }
           })
-        } else {
         }
 
         const hasNextYearData = nextYearForecasts.some(v => v !== null)
@@ -2032,7 +1980,7 @@ export const useChartRegistry = (args: {
   const charts = computed<ChartDefinition[]>(() => {
     const currentScenario = args.scenario.value
     const currentTimeframe = args.timeframe?.value || 'thisMonth'
-    const currentMode = args.mode?.value || 'billable'
+    const _currentMode = args.mode?.value || 'billable'
     const showAdvancedCharts = args.showAdvanced?.value || false
 
 

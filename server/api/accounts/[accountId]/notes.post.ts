@@ -7,7 +7,7 @@ import { sendSuccess, errors } from '../../../utils/api-response'
 import { isUserAdmin } from '../../../utils/user-roles'
 import { getUserSession } from '../../../utils/entra/session'
 import { createAccountNote } from '../../../lib/account-notes'
-import { sendEmail } from '../../../utils/email-service'
+import { sendEmail, escapeHtml } from '../../../utils/email-service'
 import type { CreateNoteRequest } from '../../../shared/types/account-notes'
 import { logger } from '../../../utils/logger'
 
@@ -67,10 +67,7 @@ export default defineEventHandler(async (event) => {
 
         // Send to each mentioned user
         for (const mentionedEmail of mentionedUsers) {
-          await sendEmail({
-            to: mentionedEmail,
-            subject: `You were mentioned in a note for AWS Account ${accountId}`,
-            body: `
+          const text = `
 Hello,
 
 You were mentioned in a note by ${userEmail} for AWS Account ${accountId}.
@@ -80,6 +77,12 @@ ${notePreview}
 
 View the full note in GHOST dashboard.
             `.trim()
+          // sendEmail expects a recipient array plus html (text is the plain-text part)
+          await sendEmail({
+            to: [mentionedEmail],
+            subject: `You were mentioned in a note for AWS Account ${accountId}`,
+            html: `<pre style="font-family: inherit; white-space: pre-wrap">${escapeHtml(text)}</pre>`,
+            text
           })
         }
       } catch (emailError: any) {

@@ -184,7 +184,7 @@ export default defineEventHandler(handleAsync(async (event) => {
 
       // Count occurrences of each value for this attribute
       accounts.forEach(account => {
-        let value = account[attribute]
+        const value = account[attribute]
 
         // Handle different data types and null/undefined values
         if (value === null || value === undefined || value === '') {
@@ -210,14 +210,15 @@ export default defineEventHandler(handleAsync(async (event) => {
 
       // Sort results based on sortBy parameter
       uniqueValues.sort((a, b) => {
-        let comparison = 0
+        let comparison: number
 
         switch (sortBy) {
-          case 'value':
+          case 'value': {
             const aVal = a.value === null ? '' : String(a.value)
             const bVal = b.value === null ? '' : String(b.value)
             comparison = aVal.localeCompare(bVal)
             break
+          }
           case 'attribute':
             // For single attribute, this is always the same
             comparison = 0

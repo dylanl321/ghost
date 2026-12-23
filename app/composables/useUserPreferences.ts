@@ -31,7 +31,7 @@ let timezoneAutoFixAttempted = false
  * Cache preferences to localStorage for resilience
  */
 function cachePreferences(prefs: UserPreferences): void {
-  if (!process.client) return
+  if (!import.meta.client) return
   try {
     localStorage.setItem(PREFS_CACHE_KEY, JSON.stringify({
       data: prefs,
@@ -46,7 +46,7 @@ function cachePreferences(prefs: UserPreferences): void {
  * Get cached preferences from localStorage
  */
 function getCachedPreferences(): UserPreferences | null {
-  if (!process.client) return null
+  if (!import.meta.client) return null
   try {
     const cached = localStorage.getItem(PREFS_CACHE_KEY)
     if (!cached) return null
@@ -74,7 +74,7 @@ function isAuthError(err: any): boolean {
  * Uses a custom event to defer toast creation to component context
  */
 function emitAuthErrorEvent(): void {
-  if (!process.client) return
+  if (!import.meta.client) return
 
   // Only show once per session
   const alreadyShown = sessionStorage.getItem(AUTH_ERROR_SESSION_KEY)
@@ -154,7 +154,7 @@ export function useUserPreferences() {
       cachePreferences(response.data)
 
       // Clear any previous auth error indicator
-      if (process.client) {
+      if (import.meta.client) {
         sessionStorage.removeItem(AUTH_ERROR_SESSION_KEY)
       }
 
@@ -269,7 +269,7 @@ export function useUserPreferences() {
   }
 
   // Set up auth error event listener (client-side only)
-  if (process.client) {
+  if (import.meta.client) {
     const handleAuthError = () => {
       // Delay slightly to ensure toast system is ready
       setTimeout(() => {
@@ -290,13 +290,13 @@ export function useUserPreferences() {
 
   // Auto-load on mount (client-side only) if not already loaded
   onMounted(() => {
-    if (process.client && !initialized.value) {
+    if (import.meta.client && !initialized.value) {
       load()
     }
   })
 
   // Auto-initialize on first call (client-side only)
-  if (process.client && !initialized.value && !loading.value) {
+  if (import.meta.client && !initialized.value && !loading.value) {
     load()
   }
 

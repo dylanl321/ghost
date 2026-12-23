@@ -51,9 +51,8 @@ export function useCountUp(targetValue: Ref<number>, options?: CountUpOptions) {
 
   watch(
     targetValue,
-    (newVal, oldVal) => {
+    (newVal) => {
       const to = isNaN(newVal) ? 0 : newVal
-      const from = oldVal != null && !isNaN(oldVal) ? oldVal : 0
       animate(displayValue.value, to)
     },
     { immediate: true }

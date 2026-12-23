@@ -816,10 +816,13 @@ function toggleAccount(key: string) {
 
 // ── Manual plan overrides — stored in DynamoDB via API ──
 const planOverrides = ref<Record<string, Record<string, number>>>({})
+// Plan editing (startEditPlan/savePlan/cancelEditPlan) is built but not wired into the template yet.
+/* eslint-disable @typescript-eslint/no-unused-vars */
 const planOverridesLoading = ref(false)
 const planSaveError = ref<string | null>(null)
 const editingPlan = ref(false)
 const planDraft = ref<Record<string, string>>({})
+/* eslint-enable @typescript-eslint/no-unused-vars */
 const forecastGenerating = ref(false)
 const forecastApplying = ref(false)
 const showForecastPreview = ref(false)
@@ -1001,6 +1004,7 @@ watch(selectedYear, () => {
   pointInTimeForecasting.value = false
 })
 
+/* eslint-disable @typescript-eslint/no-unused-vars */
 function startEditPlan() {
   const dept = activeDept.value
   if (!dept) return
@@ -1039,6 +1043,7 @@ async function savePlan() {
     planOverridesLoading.value = false
   }
 }
+/* eslint-enable @typescript-eslint/no-unused-vars */
 
 async function generateForecast() {
   const dept = activeDept.value
@@ -1221,6 +1226,7 @@ function monthlyVarianceClass(variance: MonthlyVariance | null): string {
   return variance.amount > 0 ? 'text-red-600 dark:text-red-400' : 'text-emerald-600 dark:text-emerald-400'
 }
 
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function cancelEditPlan() {
   editingPlan.value = false
   planDraft.value = {}
@@ -1292,7 +1298,6 @@ const { data, pending, error, refresh } = await useFetch('/api/costs/budget-vs-a
 })
 
 const departments = computed<DepartmentResult[]>(() => (data.value as any)?.data?.departments || [])
-const months = computed<string[]>(() => (data.value as any)?.data?.months || [])
 
 const tabs = computed(() => ['Overview', ...departments.value.map(d => d.department)])
 
@@ -1336,7 +1341,6 @@ const grandFullYearPlan = computed(() => {
 })
 const grandActual = computed(() => departments.value.reduce((s, d) => s + d.monthly.reduce((ms, m) => ms + visibleActual(m), 0), 0))
 const grandVariance = computed(() => grandActual.value - grandBudget.value)
-const grandVariancePct = computed(() => grandBudget.value > 0 ? (grandVariance.value / grandBudget.value) * 100 : 0)
 
 // ── Overview metrics ──
 
@@ -1442,29 +1446,6 @@ const deptForecast = computed(() => {
   return deptVisibleActual(dept) + deptBurnRate.value * remaining
 })
 
-// Plan attainment: YTD actual as % of YTD plan (months with data only)
-const deptPlanAttainment = computed(() => {
-  const dept = activeDept.value
-  if (!dept) return null
-  const dataMonths = deptMonthsWithData.value.map(m => m.month)
-  if (!dataMonths.length) return null
-  const ytdPlan = dataMonths.reduce((s, m) => s + (resolvedMonthlyPlan.value[m] ?? 0), 0)
-  if (ytdPlan === 0) return null
-  const ytdActual = dept.monthly.reduce((s, m) => s + visibleActual(m), 0)
-  return (ytdActual / ytdPlan) * 100
-})
-
-// Month-over-month change: last two months with data
-const deptMoMChange = computed(() => {
-  const months = deptMonthsWithData.value
-  if (months.length < 2) return null
-  const curr = months[months.length - 1]
-  const prev = months[months.length - 2]
-  const change = curr.actual - prev.actual
-  const pct = prev.actual > 0 ? (change / prev.actual) * 100 : 0
-  return { change, pct, currMonth: curr.month, prevMonth: prev.month }
-})
-
 // Top cost driver: account with highest YTD actual in active dept
 const deptTopCostDriver = computed(() => {
   const dept = activeDept.value
@@ -1507,51 +1488,12 @@ function setCatSort(key: CatSortKey) {
   }
 }
 
-const sortedCategories = computed(() => {
-  const dept = activeDept.value
-  if (!dept) return []
-  const cats = dept.categories.filter(c => c.name !== 'Secret Cloud')
-  const key = catSortKey.value
-  const dir = catSortAsc.value ? 1 : -1
-  return [...cats].sort((a, b) => {
-    if (key === 'name') return dir * a.name.localeCompare(b.name)
-    const aVal = key === 'ytdBudget'
-      ? (a.name === 'GDMS Cloud' ? a.ytdBudget + gdmsCloudAdjustment.value.plan : a.ytdBudget)
-      : key === 'ytdActual'
-        ? (a.name === 'GDMS Cloud' ? a.ytdActual + gdmsCloudAdjustment.value.actual : a.ytdActual)
-        : (a.name === 'GDMS Cloud' ? (a.ytdActual + gdmsCloudAdjustment.value.actual) - (a.ytdBudget + gdmsCloudAdjustment.value.plan) : a.ytdVariance)
-    const bVal = key === 'ytdBudget'
-      ? (b.name === 'GDMS Cloud' ? b.ytdBudget + gdmsCloudAdjustment.value.plan : b.ytdBudget)
-      : key === 'ytdActual'
-        ? (b.name === 'GDMS Cloud' ? b.ytdActual + gdmsCloudAdjustment.value.actual : b.ytdActual)
-        : (b.name === 'GDMS Cloud' ? (b.ytdActual + gdmsCloudAdjustment.value.actual) - (b.ytdBudget + gdmsCloudAdjustment.value.plan) : b.ytdVariance)
-    return dir * (aVal - bVal)
-  })
-})
-
 // Full-year plan total for active dept (overrides take precedence over API budget)
 const deptFullYearPlan = computed(() => {
   const dept = activeDept.value
   if (!dept) return 0
   const total = Object.values(resolvedMonthlyPlan.value).reduce((s, v) => s + v, 0)
   return total || dept.budgetTotal
-})
-
-// Months over plan: count of months where actual > plan
-const deptMonthsOverPlan = computed(() => {
-  const dept = activeDept.value
-  if (!dept) return 0
-  return dept.monthly.filter(m => visibleActual(m) > 0 && visibleActual(m) > (resolvedMonthlyPlan.value[m.month] ?? m.budget)).length
-})
-
-const ytdLabel = computed(() => {
-  let last = ''
-  for (const d of departments.value) {
-    for (const m of d.monthly) {
-      if (visibleActual(m) > 0 && m.month > last) last = m.month
-    }
-  }
-  return last ? formatMonth(last) : String(selectedYear.value)
 })
 
 const errorMessage = computed(() => {

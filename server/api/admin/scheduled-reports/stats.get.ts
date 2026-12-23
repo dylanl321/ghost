@@ -6,7 +6,7 @@
 import { getReportStatistics } from '../../../utils/scheduled-reports'
 import { logger } from '../../../utils/logger'
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler(async (_event) => {
   try {
     // Allow all authenticated users to view statistics
 

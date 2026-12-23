@@ -531,7 +531,7 @@ const drawChart = (data: OrgNode) => {
       .x((d: any) => d.x)
       .y((d: any) => d.y)
 
-    function update(source: any) {
+    function update(_source: any) {
       tree(root)
 
       const nodes = root.descendants()

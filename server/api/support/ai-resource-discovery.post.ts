@@ -193,7 +193,7 @@ export default defineEventHandler(handleAsync(async (event) => {
     let parsedIntent: any
     try {
       parsedIntent = parseModelJson(aiResponse.content)
-    } catch (parseError) {
+    } catch {
       logger.error('[AI Discovery] Failed to parse AI response:', aiResponse.content)
       // Fall back to basic keyword extraction
       parsedIntent = {

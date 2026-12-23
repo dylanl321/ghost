@@ -480,7 +480,7 @@ export class PDFExporter {
     }
   }
 
-  public save(): Blob | void {
+  public save(): Blob | undefined {
     this.addFooter()
 
     if (this.options.returnBlob || !this.options.autoDownload) {
@@ -580,7 +580,7 @@ export function formatCompactNumber(value: number): string {
 export async function exportToPDF(
   data: any,
   options: PDFExportOptions = {}
-): Promise<Blob | void> {
+): Promise<Blob | undefined> {
   const exporter = new PDFExporter(options)
   
   if (typeof data === 'string' && data.includes('<') && data.includes('>')) {
@@ -600,7 +600,7 @@ export async function exportMultipleDataToPDF(
     pageBreak?: boolean
   }>,
   options: PDFExportOptions = {}
-): Promise<Blob | void> {
+): Promise<Blob | undefined> {
   const exporter = new PDFExporter(options)
 
   for (let i = 0; i < dataItems.length; i++) {
@@ -636,7 +636,7 @@ export async function exportMultipleDataToPDF(
 export function createPDFFromJSON(
   jsonData: any,
   options: PDFExportOptions = {}
-): Blob | void {
+): Blob | undefined {
   const defaultOptions: PDFExportOptions = {
     title: 'JSON Data Export',
     subtitle: `Generated on ${new Date().toLocaleDateString()}`,
@@ -649,7 +649,7 @@ export function createPDFFromJSON(
 export async function createPDFFromHTML(
   htmlContent: string | HTMLElement,
   options: PDFExportOptions = {}
-): Promise<Blob | void> {
+): Promise<Blob | undefined> {
   const defaultOptions: PDFExportOptions = {
     title: 'HTML Export',
     subtitle: `Generated on ${new Date().toLocaleDateString()}`,
@@ -665,7 +665,7 @@ export function createPDFFromTable(
   headers: string[],
   rows: any[][],
   options: PDFExportOptions = {}
-): Blob | void {
+): Blob | undefined {
   const defaultOptions: PDFExportOptions = {
     title: 'Table Export',
     subtitle: `Generated on ${new Date().toLocaleDateString()}`,

@@ -41,7 +41,8 @@ import {
   type CollaborationReadPort,
   type CollaborationWritePort,
   type RawRequest,
-  type RouteHandler
+  type RouteHandler,
+  type AdminDeletionPort
 } from '../../server/kirocrew/collaboration/api-runtime.ts'
 import {
   createInvestigation,
@@ -54,7 +55,6 @@ import {
   resolveCreationOperation,
   creationPayloadHash
 } from '../../server/kirocrew/collaboration/api-handlers.ts'
-import type { AdminDeletionPort } from '../../server/kirocrew/collaboration/api-runtime.ts'
 import type { AdminAuthorizationResolver } from '../../server/kirocrew/collaboration/authorizer.ts'
 import { TeamSpaceAuthorizer } from '../../server/kirocrew/collaboration/team-space-authorizer.ts'
 import { CollaborationFeedService, FeedCursorCodec, InMemoryChangeFeedStore } from '../../server/kirocrew/collaboration/change-feed.ts'

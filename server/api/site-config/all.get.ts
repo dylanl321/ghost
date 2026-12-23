@@ -8,7 +8,7 @@
 import { defineEventHandler } from 'h3';
 import { getPublicSiteConfig, buildNestedConfig } from '../../utils/site-config';
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler(async (_event) => {
   try {
     // Fetch only public config items
     const configs = await getPublicSiteConfig();

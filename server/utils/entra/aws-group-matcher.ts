@@ -10,7 +10,7 @@ import type {
   AccountGroups,
   AWSEnvironmentType
 } from '../../types/entra'
-import { parseAWSGroup, groupByAccount } from './group-parser'
+import { parseAWSGroup } from './group-parser'
 import { entraConfig } from './config'
 
 /**
@@ -74,9 +74,6 @@ export async function findGroupsByAccountEmail(
       authGroups.push(parsed)
     }
   }
-  
-  // Group auth groups by account
-  const grouped = groupByAccount(groups)
   
   // Find the matching account groups
   // This requires looking up the account ID from the email

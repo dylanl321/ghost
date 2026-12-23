@@ -310,7 +310,6 @@ const error = ref<string | null>(null)
 const analysisData = ref<any>(null)
 const searchQuery = ref('')
 const testResults = ref<any[]>([])
-const showPolicies = ref(false)
 const expandedPolicies = ref(new Set<string>())
 const showRawPolicies = ref(new Set<string>())
 

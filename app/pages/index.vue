@@ -305,6 +305,8 @@ import CostsHero from '~/components/costs/CostsHero.vue'
 import type { HeroStat, HeroPace } from '~/components/costs/CostsHero.vue'
 import { buildCostNarrative, formatCompactCurrency } from '#shared/utils/cost-dashboard'
 import { getCurrentPeriodWindow } from '~/utils/cost-period'
+// Budget alerts for the Budget Health card
+import type { BudgetAlert } from '#shared/types/budget-alerts'
 
 const { user } = useOidcAuth()
 const userGroupStore = useUserGroupStore()
@@ -312,7 +314,7 @@ const enclaveStore = useEnclaveStore()
 const { getPreference, setPreference, initialized: prefsInitialized, loading: prefsLoading, load: loadPrefs } = useUserPreferences()
 const { isAdmin } = useUserRoles()
 const { favoriteIds } = useFavoriteAccounts()
-const { visibleSections, visibleMetricCardCount, sectionColSpan, setSectionStyle, layout: layoutConfig, ensureOrgDefault } = useDashboardLayout()
+const { visibleSections, visibleMetricCardCount, sectionColSpan, layout: layoutConfig, ensureOrgDefault } = useDashboardLayout()
 const {
   scope: dashboardScope,
   dateRange: dashboardDateRange,
@@ -587,9 +589,6 @@ async function handleSpotlightDismiss() {
   showSpotlight.value = false
   await setPreference('customizeDashboardSeen', true)
 }
-
-// Budget alerts for the Budget Health card
-import type { BudgetAlert } from '#shared/types/budget-alerts'
 
 const logger = createLogger('Index')
 const dashboardAlerts = ref<BudgetAlert[]>([])

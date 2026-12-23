@@ -4,6 +4,7 @@
  * Usage: npm run seed:email-templates
  */
 
+import { fileURLToPath } from 'node:url'
 import { putItem } from '../server/utils/dynamodb'
 
 const TABLE_NAME = process.env.EMAIL_TEMPLATES_TABLE || 'ghost-email-templates'
@@ -211,7 +212,6 @@ async function seedTemplates() {
 }
 
 // Run if called directly (ESM-compatible check for both Windows and Linux)
-import { fileURLToPath } from 'node:url'
 const isMainModule = process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]
 if (isMainModule) {
   seedTemplates().catch((error) => {

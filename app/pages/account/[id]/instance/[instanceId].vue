@@ -127,7 +127,7 @@ onMounted(async () => {
             color="neutral"
             variant="ghost"
             size="sm"
-            @click="navigator.clipboard.writeText(instanceId)"
+            @click="copyToClipboard(instanceId, 'Instance ID copied')"
           >
             Copy ID
           </UButton>

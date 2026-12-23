@@ -135,11 +135,6 @@ const getFilteredConfigs = (category: string) => {
   return configs
 }
 
-// Get available values count for a field
-const getAvailableValuesCount = (field: keyof AWSEnclaveData) => {
-  return getUniqueFieldValues(props.enclaves, field).length
-}
-
 // Get filter type label
 const getFilterTypeLabel = (type: string) => {
   const labels: Record<string, string> = {

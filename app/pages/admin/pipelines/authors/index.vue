@@ -166,7 +166,7 @@ const selectedTimeRange = ref(30)
 const searchQuery = ref('')
 
 // Fetch authors data
-const { data: authorsData, pending, error, refresh } = await useFetch('/api/pipelines/authors/list', {
+const { data: authorsData, pending, error } = await useFetch('/api/pipelines/authors/list', {
   query: {
     days: selectedTimeRange,
     environment: 'govcloud'

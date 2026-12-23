@@ -201,7 +201,7 @@ export default defineEventHandler(handleAsync(async (event) => {
   // Ensure includeDecommissioned is consistent
   accountFilters.includeDecommissioned = includeDecommissioned
   
-  let accounts = []
+  let accounts
   const metadata: any = { 
     source,
     enrichment: enrichmentLevel,

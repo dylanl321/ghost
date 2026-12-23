@@ -287,7 +287,7 @@ async function fetchRegionMetrics(
 
       // Retry with exponential backoff for throttling
       // Paginate through all results (GetMetricData may return partial results with NextToken)
-      let allMetricResults: any[] = []
+      const allMetricResults: any[] = []
       let nextToken: string | undefined
       const maxRetries = 3
 

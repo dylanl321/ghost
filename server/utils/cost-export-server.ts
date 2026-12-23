@@ -5,7 +5,7 @@
  */
 
 import type { NormalizedDataset } from '~/types/costs'
-import type { DataExportConfig, SheetConfig, ColumnConfig, ExportMetadata } from '../../shared/types/export'
+import type { DataExportConfig, SheetConfig, ExportMetadata } from '../../shared/types/export'
 import {
   formatTimeframe,
   formatScope,

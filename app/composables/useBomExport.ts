@@ -10,8 +10,6 @@ import { exportSingleBom, exportMultipleBoms } from '~/utils/export/bom-xlsx-wri
 const logger = createLogger('BomExport')
 
 export const useBomExport = (dataset: NormalizedDataset) => {
-  const route = useRoute()
-
   /**
    * Fetches 12-month forecast starting from current month
    * Includes current month remainder + next 11 months
@@ -60,7 +58,7 @@ export const useBomExport = (dataset: NormalizedDataset) => {
       }
 
       // Process 12-month forecast results (positions 1-11)
-      results.forEach((result: any, index: number) => {
+      results.forEach((result: any, _index: number) => {
         const timePeriod = result.TimePeriod || result.timePeriod
         if (!timePeriod) return
         const start = timePeriod.Start || timePeriod.start

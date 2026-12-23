@@ -671,14 +671,12 @@ const { getPreference, setPreference } = useUserPreferences()
 
 // User preferences for settings tab
 const {
-  preferences: userPrefs,
   timezone: userTimezone,
   lastLogin: userLastLogin,
   browserTimezone,
   loading: userPrefsLoading,
   error: userPrefsError,
-  updateTimezone: updateUserTimezone,
-  load: loadUserPrefs
+  updateTimezone: updateUserTimezone
 } = useUserPreferences()
 
 // Settings tab state

@@ -25,15 +25,6 @@ function isDevAuthMode(): boolean {
   return user.value?.provider === 'dev'
 }
 
-/**
- * Create a dev mode error
- */
-function createDevModeError(operation: string): Error {
-  const error = new Error(`Graph API unavailable in dev mode: ${operation}`)
-  ;(error as any).devMode = true
-  return error
-}
-
 // Fetches all groups with detailed information on each one
 const fetchAllGroupsRaw = async (accessToken: string) => {
   // Check for dev mode - return empty array instead of failing

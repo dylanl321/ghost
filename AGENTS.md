@@ -37,7 +37,7 @@ or registry configuration. Dependency changes must be locked against Nexus.
 ```bash
 npm test                    # Every node:test suite (tests/** and server/utils/__tests__)
 npm run test:<area>         # One area, e.g. test:api, test:costs, test:mcp
-npm run check:lint          # ESLint (the repo has pre-existing findings; do not add new ones)
+npm run check:lint          # ESLint (0 errors; keep it that way. Warnings are tolerated)
 npm run check:types         # nuxi typecheck (pre-existing errors; do not add new ones)
 ```
 

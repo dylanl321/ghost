@@ -7,7 +7,7 @@
  */
 
 import type { ConditionChecker } from '~/composables/useAchievementEngine'
-import { BADGE_DEFINITIONS, NON_HIDDEN_BADGE_IDS, HIDDEN_BADGE_IDS } from './badgeDefinitions'
+import { NON_HIDDEN_BADGE_IDS, HIDDEN_BADGE_IDS } from './badgeDefinitions'
 
 // Sliding window for speed-run tracking
 const recentPageTimestamps: number[] = []
@@ -49,7 +49,7 @@ function recordLoginDay(): LoginStreak {
     if (streak.dates.length > 30) streak.dates = streak.dates.slice(-30)
   }
   streak.lastLogin = today
-  try { localStorage.setItem(LOGIN_STREAK_KEY, JSON.stringify(streak)) } catch {}
+  try { localStorage.setItem(LOGIN_STREAK_KEY, JSON.stringify(streak)) } catch { /* storage unavailable */ }
   return streak
 }
 

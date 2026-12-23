@@ -125,7 +125,7 @@
 
 <script setup lang="ts">
 const toast = useToast()
-const emit = defineEmits<{ navigateTool: [toolId: string, params: Record<string, string>] }>()
+defineEmits<{ navigateTool: [toolId: string, params: Record<string, string>] }>()
 
 const environmentOptions = [
   { label: 'GovCloud', value: 'govcloud' },

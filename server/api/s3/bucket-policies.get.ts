@@ -5,7 +5,7 @@
  */
 
 import { defineEventHandler, getQuery } from 'h3'
-import { S3Client, GetBucketPolicyCommand } from '@aws-sdk/client-s3'
+import { type S3Client, GetBucketPolicyCommand } from '@aws-sdk/client-s3'
 import { sendSuccess, errors, handleAsync, validateEnvironment } from '../../utils/api-response'
 import { registerEndpoint } from '../../plugins/swagger'
 import { getClient } from '../../lib/aws-client-factory'

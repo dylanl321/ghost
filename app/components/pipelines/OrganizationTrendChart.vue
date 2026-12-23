@@ -81,7 +81,7 @@ const dateRangeLabel = computed(() => {
   const fmt = (dateStr: string) => {
     // Handle both "YYYY-MM-DD" and "YYYY-MM-DDTHH:MM:SSZ" formats
     const datePart = dateStr.split('T')[0]
-    const [year, month, day] = datePart.split('-').map(Number)
+    const [, month, day] = datePart.split('-').map(Number)
     return `${month}/${day}`
   }
   return `${fmt(sortedMetrics[0].date)} - ${fmt(sortedMetrics[sortedMetrics.length - 1].date)}`
@@ -137,7 +137,7 @@ const chartOptions = computed(() => {
         const dateStr = params[0].axisValue
         // Handle both "YYYY-MM-DD" and "YYYY-MM-DDTHH:MM:SSZ" formats
         const datePart = dateStr.split('T')[0]
-        const [year, month, day] = datePart.split('-').map(Number)
+        const [, month, day] = datePart.split('-').map(Number)
         const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
         const dateLabel = `${monthNames[month - 1]} ${day}`
 
@@ -162,7 +162,7 @@ const chartOptions = computed(() => {
           // Parse date string directly to avoid timezone issues
           // Handle both "YYYY-MM-DD" and "YYYY-MM-DDTHH:MM:SSZ" formats
           const datePart = value.split('T')[0]
-          const [year, month, day] = datePart.split('-').map(Number)
+          const [, month, day] = datePart.split('-').map(Number)
           return `${month}/${day}`
         },
         color: '#9ca3af'

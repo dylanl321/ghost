@@ -545,12 +545,12 @@
 
 <script setup lang="ts">
 import { ref, computed, watch } from 'vue'
-import { advancedFilterConfigs, getFiltersByCategory, getUniqueFieldValues, getPlaceholderWithExamples, getHelperText } from '~/utils/advancedFilterConfig'
+import { advancedFilterConfigs, getUniqueFieldValues, getPlaceholderWithExamples, getHelperText } from '~/utils/advancedFilterConfig'
 import AddFilterModal from '~/components/accounts/AddFilterModal.vue'
 
 const enclaveStore = useEnclaveStore()
 const userGroupStore = useUserGroupStore()
-const { favoriteIds, toggleFavorite, isFavorite } = useFavoriteAccounts()
+const { toggleFavorite, isFavorite } = useFavoriteAccounts()
 const { filterState, setFilter, clearFilter, clearAllFilters, activeFilterCount, activeFilters, getFilterChipText, matchesAdvancedFilters } = useAdvancedFilters()
 const loading = ref(false)
 
@@ -590,9 +590,6 @@ const totalActiveFilters = computed(() => {
 
   return count
 })
-
-// Advanced filters
-const filtersByCategory = getFiltersByCategory()
 
 // Helper to get unique values for select filters
 const getFilterOptions = (field: keyof AWSEnclaveData) => {

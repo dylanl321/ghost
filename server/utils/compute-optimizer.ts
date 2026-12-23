@@ -9,9 +9,6 @@ import {
   GetEC2InstanceRecommendationsCommand,
   GetEBSVolumeRecommendationsCommand,
   GetLambdaFunctionRecommendationsCommand,
-  GetAutoScalingGroupRecommendationsCommand,
-  GetECSServiceRecommendationsCommand,
-  type ComputeOptimizerClient,
   type InstanceRecommendation,
   type VolumeRecommendation,
   type LambdaFunctionRecommendation
@@ -555,7 +552,7 @@ function parseLambdaRecommendation(rec: LambdaFunctionRecommendation): ComputeOp
     finding: (rec.finding as Finding) || 'NOT_OPTIMIZED',
     findingReasonCodes: rec.findingReasonCodes,
     utilizationMetrics: rec.utilizationMetrics,
-    lookBackPeriodInDays: rec.lookBackPeriodInDays,
+    lookBackPeriodInDays: rec.lookbackPeriodInDays,
     currentConfiguration: {
       memorySize: rec.currentMemorySize
     },

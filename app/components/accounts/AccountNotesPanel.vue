@@ -229,7 +229,6 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue'
-import { useToast } from '#imports'
 import { NOTE_TAG_OPTIONS } from '#shared/types/account-notes'
 import { formatUsername } from '~/utils/userUtils'
 import { onClickOutside } from '@vueuse/core'
@@ -251,7 +250,6 @@ interface UserSearchResult {
 
 const props = defineProps<Props>()
 
-const toast = useToast()
 const { user } = useOidcAuth()
 const { searchUsers } = useGraphApi()
 const { notes, loading, fetchNotes, createNote, deleteNote } = useAccountNotes(props.accountId)

@@ -142,10 +142,8 @@ export function analyzePolicies(policies: ParsedPolicy[]): PolicyAnalysisResult 
 
   let totalDenials = 0
   let totalConditional = 0
-  let hasFullAccess = false
-
   // Check if FullAWSAccess policy exists
-  hasFullAccess = policies.some(p => p.name === 'FullAWSAccess')
+  const hasFullAccess = policies.some(p => p.name === 'FullAWSAccess')
 
   // Process each policy
   for (const policy of policies) {
@@ -421,12 +419,12 @@ export function translateConditionToEnglish(condition: Record<string, any>): str
  */
 export function generatePlainLanguageSummary(
   statement: PolicyStatement,
-  policyName: string
+  _policyName: string
 ): string {
   const actions = normalizeActions(statement.Action)
   const services = [...new Set(actions.map(extractService))]
 
-  let summary = ''
+  let summary: string
 
   // Effect description - frame Deny with conditions as security controls
   if (statement.Effect === 'Deny') {
@@ -477,8 +475,6 @@ export function generateRemediationSteps(
 
   for (const { policyName, statement, source, attachedAt } of denyingStatements) {
     if (statement.Condition) {
-      const conditions = translateConditionToEnglish(statement.Condition)
-
       // Analyze conditions and provide specific remediation
       for (const [operator, conditionValues] of Object.entries(statement.Condition)) {
         for (const [key, value] of Object.entries(conditionValues as Record<string, any>)) {
@@ -667,7 +663,7 @@ export function determinePolicyEvaluationOrder(
 }> {
   return policies.map((policy, index) => {
     let precedence: 'critical' | 'high' | 'normal' = 'normal'
-    let reasoning = ''
+    let reasoning: string
 
     // Check for explicit denies
     const hasDeny = policy.statements.some(s => s.Effect === 'Deny')

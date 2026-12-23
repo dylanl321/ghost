@@ -120,7 +120,7 @@
 import type { DisplayStyle } from '#shared/types/dashboard-layout'
 import type { AccountRiskEntry } from '#shared/types/security-dashboard'
 
-const props = withDefaults(defineProps<{
+withDefaults(defineProps<{
   displayStyle?: DisplayStyle
 }>(), { displayStyle: 'full' })
 

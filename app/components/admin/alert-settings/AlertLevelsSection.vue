@@ -327,7 +327,7 @@ function validateForm(): boolean {
       return num
     })
     form.value.intervals = intervals
-  } catch (e) {
+  } catch {
     formErrors.value.intervals = 'Invalid intervals format'
   }
 

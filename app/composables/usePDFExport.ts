@@ -3,23 +3,23 @@ import type { PDFExportOptions } from '~/utils/pdfExport.client'
 const logger = createLogger('PDFExport')
 
 export interface UsePDFExportReturn {
-  exportData: (data: any, options?: PDFExportOptions) => Promise<Blob | void>
-  exportJSON: (jsonData: any, options?: PDFExportOptions) => Promise<Blob | void>
-  exportHTML: (htmlContent: string | HTMLElement, options?: PDFExportOptions) => Promise<Blob | void>
-  exportTable: (headers: string[], rows: any[][], options?: PDFExportOptions) => Promise<Blob | void>
+  exportData: (data: any, options?: PDFExportOptions) => Promise<Blob | undefined>
+  exportJSON: (jsonData: any, options?: PDFExportOptions) => Promise<Blob | undefined>
+  exportHTML: (htmlContent: string | HTMLElement, options?: PDFExportOptions) => Promise<Blob | undefined>
+  exportTable: (headers: string[], rows: any[][], options?: PDFExportOptions) => Promise<Blob | undefined>
   exportMultiple: (dataItems: Array<{
     data: any
     type?: 'data' | 'html' | 'text'
     title?: string
     pageBreak?: boolean
-  }>, options?: PDFExportOptions) => Promise<Blob | void>
-  exportChartData: (chartData: any, options?: PDFExportOptions) => Promise<Blob | void>
-  exportCostData: (costData: any, options?: PDFExportOptions) => Promise<Blob | void>
+  }>, options?: PDFExportOptions) => Promise<Blob | undefined>
+  exportChartData: (chartData: any, options?: PDFExportOptions) => Promise<Blob | undefined>
+  exportCostData: (costData: any, options?: PDFExportOptions) => Promise<Blob | undefined>
 }
 
 export function usePDFExport(): UsePDFExportReturn {
-  const exportData = async (data: any, options?: PDFExportOptions): Promise<Blob | void> => {
-    if (!process.client) {
+  const exportData = async (data: any, options?: PDFExportOptions): Promise<Blob | undefined> => {
+    if (!import.meta.client) {
       logger.warn('PDF export is only available on client side')
       return
     }
@@ -28,8 +28,8 @@ export function usePDFExport(): UsePDFExportReturn {
     return await exportToPDF(data, options)
   }
 
-  const exportJSON = async (jsonData: any, options?: PDFExportOptions): Promise<Blob | void> => {
-    if (!process.client) {
+  const exportJSON = async (jsonData: any, options?: PDFExportOptions): Promise<Blob | undefined> => {
+    if (!import.meta.client) {
       logger.warn('PDF export is only available on client side')
       return
     }
@@ -41,8 +41,8 @@ export function usePDFExport(): UsePDFExportReturn {
   const exportHTML = async (
     htmlContent: string | HTMLElement,
     options?: PDFExportOptions
-  ): Promise<Blob | void> => {
-    if (!process.client) {
+  ): Promise<Blob | undefined> => {
+    if (!import.meta.client) {
       logger.warn('PDF export is only available on client side')
       return
     }
@@ -55,8 +55,8 @@ export function usePDFExport(): UsePDFExportReturn {
     headers: string[],
     rows: any[][],
     options?: PDFExportOptions
-  ): Promise<Blob | void> => {
-    if (!process.client) {
+  ): Promise<Blob | undefined> => {
+    if (!import.meta.client) {
       logger.warn('PDF export is only available on client side')
       return
     }
@@ -73,8 +73,8 @@ export function usePDFExport(): UsePDFExportReturn {
       pageBreak?: boolean
     }>,
     options?: PDFExportOptions
-  ): Promise<Blob | void> => {
-    if (!process.client) {
+  ): Promise<Blob | undefined> => {
+    if (!import.meta.client) {
       logger.warn('PDF export is only available on client side')
       return
     }
@@ -83,8 +83,8 @@ export function usePDFExport(): UsePDFExportReturn {
     return await exportMultipleDataToPDF(dataItems, options)
   }
 
-  const exportChartData = async (chartData: any, options?: PDFExportOptions): Promise<Blob | void> => {
-    if (!process.client) {
+  const exportChartData = async (chartData: any, options?: PDFExportOptions): Promise<Blob | undefined> => {
+    if (!import.meta.client) {
       logger.warn('PDF export is only available on client side')
       return
     }
@@ -118,8 +118,8 @@ export function usePDFExport(): UsePDFExportReturn {
     }
   }
 
-  const exportCostData = async (costData: any, options?: PDFExportOptions): Promise<Blob | void> => {
-    if (!process.client) {
+  const exportCostData = async (costData: any, options?: PDFExportOptions): Promise<Blob | undefined> => {
+    if (!import.meta.client) {
       logger.warn('PDF export is only available on client side')
       return
     }

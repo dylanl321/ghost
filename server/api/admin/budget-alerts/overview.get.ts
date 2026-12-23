@@ -10,8 +10,8 @@
  * - Forecasted amount
  */
 
-import { getAlertsByMonth, getAllAlerts, type BudgetAlertQueryOptions } from '../../../utils/budget-alerts'
-import { getAllAccountsUnified, type UnifiedAccount } from '../../../utils/accounts-consolidated'
+import { getAlertsByMonth } from '../../../utils/budget-alerts'
+import { getAllAccountsUnified } from '../../../utils/accounts-consolidated'
 import { getCostAndUsage } from '../../../utils/cost-explorer'
 import { requireAdmin } from '../../../utils/user-roles'
 import type { BudgetAlert, BudgetAlertLevel } from '#shared/types/budget-alerts'
@@ -279,7 +279,7 @@ function determineAccountStatus(
   budget: number | null,
   thresholdsTriggered: BudgetAlertLevel[],
   forecastedSpend: number | null,
-  alertCount: number
+  _alertCount: number
 ): 'healthy' | 'warning' | 'critical' {
   // Critical if escalation or critical alerts
   if (thresholdsTriggered.includes('ESCALATION') || thresholdsTriggered.includes('CRITICAL')) {

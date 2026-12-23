@@ -58,7 +58,6 @@ export const exportUsersToCSV = (users: any[], filename = 'users-export.csv') =>
   const rows = users.map(user => {
     const awsAccountNames = user.awsAccounts?.map((acc: any) => acc.accountName).join('; ') || ''
     const tags = user.tags?.map((tag: any) => tag.title).join(', ') || ''
-    const roles = user.roles?.join(', ') || ''
     
     // Determine highest privilege
     let highestPrivilege = 'None'

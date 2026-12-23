@@ -22,7 +22,6 @@ export default defineNuxtPlugin(async (nuxtApp) => {
     const enclaveStore = useEnclaveStore()
     const siteConfigStore = useSiteConfigStore()
     const route = useRoute()
-    const router = useRouter()
     
     // Skip initialization on auth pages
     const authPages = ['/auth/login', '/auth/loading', '/auth/logout', '/auth/callback']
@@ -122,4 +121,4 @@ export default defineNuxtPlugin(async (nuxtApp) => {
       // Don't redirect on error - let the app work with cached data if available
     }
   })
-})
+})

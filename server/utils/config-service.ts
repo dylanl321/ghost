@@ -270,7 +270,7 @@ export async function listAggregateResources(
       logger.info(`[Config] Verified aggregator '${aggregatorName}' exists in ${environment}`)
     } catch (error) {
       if ((error instanceof Error ? error.name : "Error") === 'NoSuchConfigurationAggregatorException' || (error instanceof Error ? error.message : String(error))?.includes('does not exist')) {
-        throw new Error(`Config aggregator '${aggregatorName}' not found in ${environment} environment. Please check your AWS Config setup or contact your AWS administrator.`)
+        throw new Error(`Config aggregator '${aggregatorName}' not found in ${environment} environment. Please check your AWS Config setup or contact your AWS administrator.`, { cause: error })
       }
       throw error
     }
@@ -491,7 +491,6 @@ export async function batchGetResourceConfigs(
 
   // Process chunks in parallel with concurrency limit of 5 to avoid rate limits
   const concurrencyLimit = 5
-  const chunkPromises: Promise<void>[] = []
 
   for (let i = 0; i < chunks.length; i += concurrencyLimit) {
     const chunkBatch = chunks.slice(i, i + concurrencyLimit)

@@ -8,12 +8,10 @@ const logger = createLogger('GHOST-AUTH')
 // Handle tab visibility changes (user returning to sleeping tab)
 // This runs at module level to ensure listener is added once
 if (import.meta.client) {
-  let visibilityListenerAdded = false
+  const visibilityListenerAdded = false
 
   // Only add once
   if (!visibilityListenerAdded) {
-    visibilityListenerAdded = true
-
     document.addEventListener('visibilitychange', async () => {
       if (document.visibilityState !== 'visible') return
 
@@ -59,7 +57,7 @@ if (import.meta.client) {
   }
 }
 
-export default defineNuxtRouteMiddleware(async (to, from) => {
+export default defineNuxtRouteMiddleware(async (to, _from) => {
   // Skip on server-side rendering
   if (import.meta.server) return
 

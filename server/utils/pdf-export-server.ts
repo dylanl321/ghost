@@ -13,7 +13,7 @@ import { logger } from './logger'
 async function generateAICostAnalysis(
   summarySheet: any,
   servicesSheet: any,
-  config: DataExportConfig
+  _config: DataExportConfig
 ): Promise<string | null> {
   try {
     // Import Bedrock client
@@ -23,7 +23,7 @@ async function generateAICostAnalysis(
     const summaryData = summarySheet.data?.[0] || {}
     let totalCost = summaryData.totalCost || summaryData.cost || summaryData.current || 0
     let previousCost = summaryData.previousCost || summaryData.previous
-    let changePercent = summaryData.changePercent || summaryData.change
+    const changePercent = summaryData.changePercent || summaryData.change
     let budgetUtilization = summaryData.budgetUtilization || summaryData.utilization
     let totalBudget: number | undefined
 

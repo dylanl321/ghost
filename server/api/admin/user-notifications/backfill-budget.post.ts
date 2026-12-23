@@ -17,7 +17,7 @@ import { requireAdmin } from '../../../utils/user-roles'
 import { getAlertsByMonth } from '../../../utils/budget-alerts'
 import { sendUserNotification } from '../../../utils/notification-service'
 import { logger } from '../../../utils/logger'
-import type { BudgetAlert, BudgetAlertLevel } from '#shared/types/budget-alerts'
+import type { BudgetAlertLevel } from '#shared/types/budget-alerts'
 import type { NotificationSeverity } from '#shared/types/notifications'
 
 function mapSeverity(level: BudgetAlertLevel): NotificationSeverity {

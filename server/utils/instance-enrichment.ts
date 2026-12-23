@@ -35,7 +35,7 @@ const GDMS_TAG_SCHEMA = {
 }
 
 // Cache for instance type information from AWS EC2 API
-let instanceTypeCache: Map<string, any> = new Map()
+const instanceTypeCache: Map<string, any> = new Map()
 let instanceTypeCacheExpiry = 0
 const CACHE_TTL = 24 * 60 * 60 * 1000 // 24 hours
 

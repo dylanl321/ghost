@@ -1,4 +1,4 @@
-import { createBaseChartOptions, CHART_THEME, getSeriesColor } from '~/utils/chart-theme'
+import { createBaseChartOptions, getSeriesColor } from '~/utils/chart-theme'
 import { formatCurrency, formatPercent } from '~/utils/formatters'
 import type { ChartBuilderContext } from './types'
 

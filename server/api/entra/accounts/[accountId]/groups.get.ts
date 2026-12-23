@@ -9,11 +9,9 @@
  * - Request ID (numeric identifier from DynamoDB)
  */
 
-import { defineEventHandler, getRouterParam, getQuery } from 'h3'
-import { createError } from 'h3'
+import { defineEventHandler, getRouterParam, getQuery, createError } from 'h3'
 import { getAWSGroups, getGroupMembers } from '../../../../utils/entra/graph-client'
 import { findDistributionGroup } from '../../../../utils/entra/distribution-groups'
-import { findAccountByIdentifierOptimized } from '../../../../utils/account-lookup-optimized'
 import { extractUniqueOwners, sortGroupsByRole, parseAWSGroupWithContext } from '../../../../utils/entra/group-parser'
 import { validateEntraConfig } from '../../../../utils/entra/config'
 import { lookupAccountOptimized } from '../../../../utils/account-lookup-optimized'
@@ -96,7 +94,7 @@ export default defineEventHandler(async (event): Promise<EntraAPIResponse<Accoun
         govcloudAccountId,
         email: accountEmail
       })
-    } catch (error: any) {
+    } catch {
       // If account not found, still try with the identifier as-is
       logger.error(`Account lookup failed for ${identifier}, trying as direct account ID`)
       if (/^\d{12}$/.test(identifier)) {
@@ -110,7 +108,7 @@ export default defineEventHandler(async (event): Promise<EntraAPIResponse<Accoun
     const sortByRole = query.sortByRole !== 'false'
     
     // Initialize result structure
-    let accountGroups = {
+    const accountGroups = {
       accountId: commercialAccountId || govcloudAccountId || identifier,
       commercial: [] as any[],
       govcloud: [] as any[],
@@ -119,7 +117,7 @@ export default defineEventHandler(async (event): Promise<EntraAPIResponse<Accoun
     }
     
     // Track cache hits
-    let cacheHits = {
+    const cacheHits = {
       commercial: false,
       govcloud: false,
       distribution: false

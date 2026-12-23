@@ -22,14 +22,14 @@ function markAccountTourSeenLocally(): void {
   if (!import.meta.client) return
   try {
     localStorage.setItem(ACCOUNT_TOUR_SEEN_KEY, 'true')
-  } catch {}
+  } catch { /* storage unavailable */ }
 }
 
 function clearAccountTourSeenLocally(): void {
   if (!import.meta.client) return
   try {
     localStorage.removeItem(ACCOUNT_TOUR_SEEN_KEY)
-  } catch {}
+  } catch { /* storage unavailable */ }
 }
 
 export function useAccountTour() {

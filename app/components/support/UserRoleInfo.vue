@@ -88,7 +88,7 @@ interface Props {
   showDebug?: boolean
 }
 
-const props = withDefaults(defineProps<Props>(), {
+withDefaults(defineProps<Props>(), {
   showDebug: false
 })
 

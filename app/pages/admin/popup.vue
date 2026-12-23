@@ -287,7 +287,7 @@ async function loadConfig() {
       form.ctaLink = popup.ctaLink ?? ''
     }
     savedSnapshot.value = JSON.stringify(form)
-  } catch (e: any) {
+  } catch {
     toast.add({ title: 'Error', description: 'Failed to load popup config', color: 'red', icon: 'i-heroicons-x-circle' })
   } finally {
     loading.value = false

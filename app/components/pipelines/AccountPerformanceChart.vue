@@ -91,7 +91,7 @@ import {
   GridComponent,
   LegendComponent
 } from 'echarts/components'
-import { getShortAccountName, parseAccountName } from '~/utils/account-name-parser'
+import { getShortAccountName } from '~/utils/account-name-parser'
 
 // Register required ECharts modules
 echarts.use([
@@ -177,7 +177,6 @@ const chartOptions = computed(() => {
   // Keep full names for tooltips
   const fullAccountNames = accounts.map(a => a.account_name || a.account_id)
   const totalRunsData = accounts.map(a => a.total_runs || 0)
-  const successRateData = accounts.map(a => a.success_rate || 0)
 
   return {
     tooltip: {

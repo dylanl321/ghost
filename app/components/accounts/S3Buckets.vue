@@ -321,7 +321,6 @@ const {
   resources: buckets,
   loading,
   error,
-  pagination,
   fetch: fetchResources,
   fetchNextPage,
   hasMore
@@ -402,7 +401,7 @@ const hasVersioning = (bucket: any): boolean => {
         ? JSON.parse(bucket.supplementaryConfiguration.BucketVersioningConfiguration)
         : bucket.supplementaryConfiguration.BucketVersioningConfiguration
       return versionConfig?.status === 'Enabled'
-    } catch (e) {
+    } catch {
       return false
     }
   }
@@ -418,7 +417,7 @@ const hasEncryption = (bucket: any): boolean => {
         ? JSON.parse(bucket.supplementaryConfiguration.ServerSideEncryptionConfiguration)
         : bucket.supplementaryConfiguration.ServerSideEncryptionConfiguration
       return sseConfig?.rules?.length > 0
-    } catch (e) {
+    } catch {
       return false
     }
   }
@@ -434,7 +433,7 @@ const hasPublicAccessBlock = (bucket: any): boolean => {
         ? JSON.parse(bucket.supplementaryConfiguration.PublicAccessBlockConfiguration)
         : bucket.supplementaryConfiguration.PublicAccessBlockConfiguration
       return !!pabConfig && Object.keys(pabConfig).length > 0
-    } catch (e) {
+    } catch {
       return false
     }
   }
@@ -458,7 +457,7 @@ const hasSSLRequirement = (bucket: any): boolean => {
       statement.Effect === 'Deny' &&
       statement.Condition?.Bool?.['aws:SecureTransport'] === 'false'
     )
-  } catch (e) {
+  } catch {
     return false
   }
 }
@@ -499,7 +498,6 @@ const analyzePolicies = async () => {
   analyzingPolicies.value = true
   try {
     const allAnalyses: any[] = []
-    let policiesFound = 0
 
     // Analyze each bucket using data from Config
     for (const bucket of filteredBuckets.value) {
@@ -515,9 +513,8 @@ const analyzePolicies = async () => {
           // Second parse: gets the actual policy document
           if (bucketPolicyObj.policyText) {
             policy = JSON.parse(bucketPolicyObj.policyText)
-            policiesFound++
           }
-        } catch (e) {
+        } catch {
           // Silently skip buckets with unparseable policies
         }
       }

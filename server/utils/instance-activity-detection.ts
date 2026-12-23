@@ -53,14 +53,6 @@ const SSM_NOISE_EVENTS = new Set([
 ])
 
 /**
- * Build the SQL string for the SSM noise exclusion filter.
- * Returns a SQL fragment like: 'UpdateInstanceInformation','ListInstanceAssociations',...
- */
-function ssmNoiseEventsSql(): string {
-  return Array.from(SSM_NOISE_EVENTS).map(e => `'${e}'`).join(', ')
-}
-
-/**
  * Batch-query Security Lake for API activity originating from EC2 instances.
  *
  * The query extracts instance IDs from `actor.user.uid` (the OCSF mapping of

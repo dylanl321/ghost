@@ -354,7 +354,7 @@ const readExcelFile = (file: File): Promise<XLSX.WorkBook> => {
           cellFormula: false
         })
         resolve(workbook)
-      } catch (err) {
+      } catch {
         reject(new Error('Invalid Excel file format'))
       }
     }
@@ -601,7 +601,7 @@ const saveToDatabase = async () => {
       throw new Error('No valid forecast data to upload')
     }
     
-    const uploadResult = await uploadForecastData(transformedData)
+    await uploadForecastData(transformedData)
     successMessage.value = `Successfully uploaded ${transformedData.length} forecast records to database`
   } catch (err: any) {
     error.value = err.message || 'Failed to save data to database'

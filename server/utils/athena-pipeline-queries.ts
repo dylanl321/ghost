@@ -29,7 +29,7 @@ import type {
 } from '../../shared/types/pipelines'
 
 // Configuration
-export function getPipelineEnvironmentConfig(environment: 'commercial' | 'govcloud' = 'govcloud'): PipelineEnvironmentConfig {
+export function getPipelineEnvironmentConfig(_environment: 'commercial' | 'govcloud' = 'govcloud'): PipelineEnvironmentConfig {
   // Pipeline data is ALWAYS stored in GovCloud deployment/storage account (461760157232)
   // The telemetry_db database with pipeline data tables is in us-gov-west-1
   // We use GovCloud credentials to query the telemetry_db Athena database
@@ -658,7 +658,6 @@ export async function getPipelineRunDetails(
 }> {
   assertPipelineAccountId(accountId)
   assertPipelineJobId(jobId)
-  const cacheKey = `pipelines:details:${pipelineId}:${jobId}`
   const config = getPipelineEnvironmentConfig(environment)
 
   try {
@@ -863,9 +862,6 @@ export async function getPipelineByIdWithDetails(
     bySeverity: Array<{ severity: string, count: number }>
   }
 }> {
-  const cacheKey = `pipelines:details-full:${pipelineId}`
-  const config = getPipelineEnvironmentConfig(environment)
-
   try {
     // Fetch all data in parallel
     const [pipeline, accountPlans, resourceChanges, errorDetails] = await Promise.all([
@@ -1636,7 +1632,7 @@ export async function getAccountDeploymentHealthData(
   healthScore = Math.max(0, Math.min(100, healthScore))
 
   // Determine rating
-  let healthRating: 'healthy' | 'warning' | 'critical' | 'unknown' = 'unknown'
+  let healthRating: 'healthy' | 'warning' | 'critical' | 'unknown'
   if (runs.length === 0 && plans.length === 0) {
     healthRating = 'unknown'
   } else if (healthScore >= 80) {

@@ -104,7 +104,7 @@ export default defineEventHandler(handleAsync(async (event) => {
     logger.info('[Alert Email API] Found S3 URI:', { s3Uri })
 
     // Parse S3 URI: s3://bucket-name/key/path
-    const s3Match = s3Uri.match(/^s3:\/\/([^\/]+)\/(.+)$/)
+    const s3Match = s3Uri.match(/^s3:\/\/([^/]+)\/(.+)$/)
     if (!s3Match) {
       logger.error('[Alert Email API] Invalid S3 URI format:', { s3Uri })
       return errors.serverError(event, 'Invalid S3 URI format in alert record')

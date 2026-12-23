@@ -8,12 +8,7 @@
 import Fuse from 'fuse.js'
 import type { UnifiedAccount } from './accounts-consolidated'
 import type { ResourceDetail } from './config-service'
-import { getCacheManager } from './cache-manager'
 import { logger } from './logger'
-
-// Cache configuration
-const CACHE_TTL = 300 // 5 minutes
-const CACHE_KEY_PREFIX = 'support:fuzzy-index'
 
 export interface FuzzySearchOptions<T> {
   keys: Array<{
@@ -146,9 +141,6 @@ export async function fuzzySearchAccounts(
   if (!query || query.trim().length === 0) {
     return []
   }
-
-  const cache = getCacheManager()
-  const cacheKey = `${CACHE_KEY_PREFIX}:accounts:${accounts.length}`
 
   // Try to get cached searcher index
   let searcher: Fuse<UnifiedAccount>

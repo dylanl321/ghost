@@ -174,7 +174,7 @@
 <script setup lang="ts">
 import type { ThresholdScalingConfig, PaceAlertingConfig, MlConfig } from '#shared/types/budget-alert-config'
 
-const props = defineProps<{
+defineProps<{
   thresholdScaling: ThresholdScalingConfig | null
   paceAlerting: PaceAlertingConfig | null
   mlConfig?: MlConfig | null

@@ -124,7 +124,6 @@
 </template>
 
 <script setup lang="ts">
-import { formatDistanceToNow } from 'date-fns'
 import type { GitLabRepoInfo } from '#shared/types/pipelines'
 import { getProjectUrl } from '~/utils/gitlab-url-parser'
 
@@ -257,13 +256,4 @@ const accordionItems = computed(() => {
     slot: 'item'
   }))
 })
-
-// Format date helper
-function formatDate(dateStr: string): string {
-  try {
-    return formatDistanceToNow(new Date(dateStr), { addSuffix: true })
-  } catch {
-    return 'Unknown'
-  }
-}
 </script>

@@ -16,6 +16,11 @@
  * DynamoDB lookup once the config table is in place.
  */
 
+import { ListBillingViewsCommand } from '@aws-sdk/client-billing'
+import { GetCostAndUsageCommand } from '@aws-sdk/client-cost-explorer'
+import { getBillingClient, getCostExplorerClient } from '../lib/aws-client-factory'
+import { logger } from './logger'
+
 // Manual DevOrg charges keyed by invoicing month (YYYY-MM-01).
 // January invoice = 2026-01-01, February = 2026-02-01, etc.
 const MANUAL_DEVORG_CHARGES_2026: Record<string, number> = {
@@ -25,11 +30,6 @@ const MANUAL_DEVORG_CHARGES_2026: Record<string, number> = {
   '2026-04-01': 10332.34, // April 2026 invoice
   '2026-05-01': 8280.47,  // May 2026 invoice
 }
-
-import { ListBillingViewsCommand } from '@aws-sdk/client-billing'
-import { GetCostAndUsageCommand } from '@aws-sdk/client-cost-explorer'
-import { getBillingClient, getCostExplorerClient } from '../lib/aws-client-factory'
-import { logger } from './logger'
 
 const PAYER_ACCOUNT_ID = process.env.AWS_MASTER_ACCOUNT_ID || '205950196477'
 

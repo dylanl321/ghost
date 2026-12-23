@@ -14,7 +14,7 @@
  */
 
 import { defineEventHandler, getQuery } from 'h3'
-import { sendSuccess, sendApiError, errors, handleAsync } from '../../utils/api-response'
+import { sendSuccess, errors, handleAsync } from '../../utils/api-response'
 import { registerEndpoint } from '../../plugins/swagger'
 import { filterAccounts } from '../../utils/account-filters'
 import {
@@ -322,7 +322,6 @@ async function queryResourceType(
   
   for (const accountId of accountsToQuery) {
     let nextToken: string | undefined
-    let accountResources = 0
     
     do {
       let retryCount = 0
@@ -362,7 +361,6 @@ async function queryResourceType(
           }))
           
           allResources.push(...resourceDetails)
-          accountResources += resourceDetails.length
           nextToken = newToken
           
           if (resources.length > 0) {

@@ -398,7 +398,7 @@ export async function buildOrgSecuritySummary(
   })
 
   let useV2 = true
-  let stats: SecurityStatistics | null = null
+  let stats: SecurityStatistics | null
 
   // Try V2 aggregate API
   try {
