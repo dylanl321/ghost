@@ -36,14 +36,19 @@ import { defineEventHandler, getQuery } from 'h3'
 import { handleAsync, sendSuccess, errors } from '../../utils/api-response'
 import { requirePermission } from '../../utils/user-roles'
 import { ALLOWED_DEPARTMENTS, computeBudgetVsActual, type AllowedDepartment } from '../../utils/budget-vs-actual'
+import { parseCostEnvironment, parseReportYear } from '../../utils/cost-query-params'
 
 export default defineEventHandler(handleAsync(async (event) => {
   await requirePermission(event, 'costs.budget_vs_actual')
 
   const query = getQuery(event)
   const requestedDept = (query.department as string)?.trim().toUpperCase()
-  const year = parseInt(query.year as string) || new Date().getFullYear()
-  const environment = (query.environment as 'commercial' | 'govcloud') || 'commercial'
+  const yearParam = parseReportYear(query.year)
+  if (yearParam.error) return errors.badRequest(event, yearParam.error)
+  const environmentParam = parseCostEnvironment(query.environment)
+  if (environmentParam.error) return errors.badRequest(event, environmentParam.error)
+  const year = yearParam.value
+  const environment = environmentParam.value
 
   let departments: AllowedDepartment[]
   if (requestedDept) {

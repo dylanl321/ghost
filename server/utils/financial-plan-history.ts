@@ -47,6 +47,8 @@ export async function saveFinancialPlan(input: {
   department: string
   year: number
   monthlyValues: Record<string, number>
+  /** YYYY-MM-01 months to delete from the plan (used when restoring a version's previous values) */
+  removeMonths?: string[]
   action: FinancialPlanChangeType
   actor: string
   sourceHistoryKey?: string
@@ -56,7 +58,7 @@ export async function saveFinancialPlan(input: {
   const plan = config.financialPlanOverrides
   const history = config.financialPlanHistory
   const current = await getItem(plan.tableName, { pk: input.department }, plan.environment, plan.accountId)
-  const affectedYears = new Set(Object.keys(input.monthlyValues).map(month => Number(month.slice(0, 4))).filter(Number.isInteger))
+  const affectedYears = new Set([...Object.keys(input.monthlyValues), ...(input.removeMonths || [])].map(month => Number(month.slice(0, 4))).filter(Number.isInteger))
   const previousMonthlyValues = readMonthlyValues(current, affectedYears.size ? affectedYears : new Set([input.year]))
   const createdAt = new Date().toISOString()
   const entry: FinancialPlanHistoryEntry = {
@@ -72,7 +74,11 @@ export async function saveFinancialPlan(input: {
     sourceHistoryKey: input.sourceHistoryKey,
     forecastComposition: input.forecastComposition
   }
-  const planItem = { ...(current || {}), pk: input.department, ...monthlyValueAttributes(input.monthlyValues) }
+  const planItem: Record<string, unknown> = { ...(current || {}), pk: input.department, ...monthlyValueAttributes(input.monthlyValues) }
+  for (const month of input.removeMonths || []) {
+    const match = month.match(/^(\d{4})-(\d{2})-01$/)
+    if (match) delete planItem[`${match[2]}/${match[1]}`]
+  }
   const client = await getDynamoDBClient(plan.environment, undefined, plan.accountId)
   await client.send(new TransactWriteItemsCommand({
     TransactItems: [

@@ -2,13 +2,14 @@ import { defineEventHandler, getQuery } from 'h3'
 import type { CostDashboardAccount, CostDashboardResponse, CostSource } from '../../../shared/types/cost-domain'
 import { getCurrentPeriodBudget, getPeriodBudget } from '../../../shared/utils/budget-utils'
 import { registerEndpoint } from '../../plugins/swagger'
-import { getAccountIdsFromCriteria, parseAndValidateAccountFilters } from '../../utils/account-filters'
+import { getAccountIdsFromCriteria, parseAndValidateAccountFilters, hasActiveFilters } from '../../utils/account-filters'
 import { getAllAccountsUnified } from '../../utils/accounts-consolidated'
 import { sendSuccess, errors, handleAsync } from '../../utils/api-response'
 import { getAccountScopeCacheKey } from '../../utils/cache-keys'
 import { costCache, CacheTags } from '../../utils/cache-manager'
 import { buildCostFilter } from '../../utils/cost-domain'
 import { getCostAndUsage } from '../../utils/cost-explorer'
+import { parseCostEnvironment } from '../../utils/cost-query-params'
 import { getComparablePeriod, dateRangeToISO } from '../../utils/date-periods'
 import { validateDateParams, type RelativePeriod } from '../../utils/date-helpers'
 
@@ -50,7 +51,9 @@ export default defineEventHandler(handleAsync(async (event) => {
   }
 
   const mode: CostSource = query.mode === 'proforma' || query.proforma === 'true' ? 'proforma' : 'billable'
-  const environment = (query.environment as 'commercial' | 'govcloud') || 'commercial'
+  const environmentParam = parseCostEnvironment(query.environment)
+  if (environmentParam.error) return errors.badRequest(event, environmentParam.error)
+  const environment = environmentParam.value
   if (mode === 'proforma' && environment !== 'commercial') {
     return errors.badRequest(event, 'Proforma data is only available in the commercial environment')
   }
@@ -62,7 +65,7 @@ export default defineEventHandler(handleAsync(async (event) => {
 
   const { criteria, errors: filterErrors } = parseAndValidateAccountFilters(query)
   if (filterErrors.length) return errors.badRequest(event, filterErrors.join('; '))
-  const accountIds = criteria.accountIds || criteria.linesOfBusiness || criteria.departments
+  const accountIds = hasActiveFilters(criteria)
     ? await getAccountIdsFromCriteria(criteria)
     : undefined
   if (accountIds && accountIds.length === 0) return errors.notFound(event, 'No accounts match the requested scope')
@@ -80,8 +83,10 @@ export default defineEventHandler(handleAsync(async (event) => {
     dates: [dateRange.startDate, dateRange.endDate],
     granularity: 'MONTHLY',
     accountScope: getAccountScopeCacheKey(accountIds),
-    // Current periods budget the full current month; explicit ranges do not
-    currentPeriod: ['thisMonth', 'thisQuarter', 'thisYear', 'ytd'].includes(String(query.period || ''))
+    environment,
+    // A relative period adds previous-month comparisons and full-month budgets
+    // that an explicit range with the same dates does not
+    period: query.period ? String(query.period) : null
   })}`
 
   const data = await costCache.getOrSet(cacheKey, async (): Promise<CostDashboardResponse> => {

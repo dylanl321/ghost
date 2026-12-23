@@ -5,9 +5,10 @@
 
 import { defineEventHandler, getQuery } from 'h3'
 import { getCostAndUsage, getProformaCosts, enhanceCostData } from '../../utils/cost-explorer'
-import { sendSuccess, parseQueryParams, errors, handleAsync } from '../../utils/api-response'
+import { sendSuccess, errors, handleAsync } from '../../utils/api-response'
 import { registerEndpoint } from '../../plugins/swagger'
-import { parseAndValidateAccountFilters, getAccountIdsFromCriteria } from '../../utils/account-filters'
+import { parseAndValidateAccountFilters, getAccountIdsFromCriteria, hasActiveFilters } from '../../utils/account-filters'
+import { parseCostEnvironment, parseCostGranularity, parseCostGroupBy } from '../../utils/cost-query-params'
 import { getAccountScopeCacheKey } from '../../utils/cache-keys'
 import { buildCostExplorerTagFilter, getCostTagFilterCacheKey, parseCostTagFilter } from '../../utils/cost-tag-filters'
 import { costCache, CacheTags } from '../../utils/cache-manager'
@@ -225,7 +226,12 @@ registerEndpoint('/api/costs/summary', 'GET', {
 export default defineEventHandler(handleAsync(async (event) => {
   const startTime = Date.now()
   const query = getQuery(event)
-  const { environment } = parseQueryParams(event)
+  const environmentParam = parseCostEnvironment(query.environment)
+  const granularityParam = parseCostGranularity(query.granularity)
+  const groupByParam = parseCostGroupBy(query.groupBy, { extra: ['NONE'], allowTags: true })
+  const paramError = environmentParam.error || granularityParam.error || groupByParam.error
+  if (paramError) return errors.badRequest(event, paramError)
+  const environment = environmentParam.value!
   
   // Validate date parameters - either explicit dates or relative period
   let dateRange: { startDate: string; endDate: string; description?: string; empty: boolean }
@@ -242,8 +248,8 @@ export default defineEventHandler(handleAsync(async (event) => {
   const { startDate, endDate } = dateRange
   
   // Auto-determine granularity based on date range if not specified
-  const granularity = (query.granularity as 'DAILY' | 'MONTHLY') || getRecommendedGranularity(startDate, endDate)
-  let groupByDimension = (query.groupBy as string) || 'SERVICE'
+  const granularity = granularityParam.value || getRecommendedGranularity(startDate, endDate)
+  let groupByDimension = groupByParam.value || 'SERVICE'
   
   // Handle NONE groupBy - for multi-month ranges, automatically group by month
   const isNoGrouping = groupByDimension === 'NONE'
@@ -297,7 +303,7 @@ export default defineEventHandler(handleAsync(async (event) => {
   
   // Get filtered account IDs only if specific filters are provided
   // Do NOT filter for decommissioned status alone - Cost Explorer handles that naturally
-  const filteredAccountIds = (accountFilters.accountIds || accountFilters.linesOfBusiness || accountFilters.departments)
+  const filteredAccountIds = hasActiveFilters(accountFilters)
     ? await getAccountIdsFromCriteria(accountFilters)
     : undefined
   

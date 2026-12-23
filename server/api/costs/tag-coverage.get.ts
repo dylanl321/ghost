@@ -7,7 +7,7 @@ import { defineEventHandler, getQuery } from 'h3'
 import { getCostAndUsage, getProformaCosts } from '../../utils/cost-explorer'
 import { sendSuccess, parseQueryParams, validateEnvironment, errors, handleAsync } from '../../utils/api-response'
 import { registerEndpoint } from '../../plugins/swagger'
-import { parseAndValidateAccountFilters, getAccountIdsFromCriteria } from '../../utils/account-filters'
+import { parseAndValidateAccountFilters, getAccountIdsFromCriteria, hasActiveFilters } from '../../utils/account-filters'
 import { getAccountScopeCacheKey } from '../../utils/cache-keys'
 import { costCache, CacheTags } from '../../utils/cache-manager'
 import { validateDateParams, type RelativePeriod } from '../../utils/date-helpers'
@@ -262,7 +262,7 @@ export default defineEventHandler(handleAsync(async (event) => {
     return errors.badRequest(event, `Invalid account filters: ${filterErrors.join('; ')}`)
   }
 
-  const filteredAccountIds = (accountFilters.accountIds || accountFilters.linesOfBusiness || accountFilters.departments)
+  const filteredAccountIds = hasActiveFilters(accountFilters)
     ? await getAccountIdsFromCriteria(accountFilters)
     : undefined
 

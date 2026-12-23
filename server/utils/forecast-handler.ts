@@ -12,6 +12,7 @@ import { getCostForecast, getProformaForecast } from './cost-explorer'
 import { sendSuccess, errors } from './api-response'
 import { logger } from './logger'
 import { resolveToCommercialAccountIds } from './account-filters'
+import { parseCostEnvironment, parseCostForecastMetric, parseCostGranularity, parseIntegerParam } from './cost-query-params'
 
 export interface ForecastDateRange {
   startDate: string
@@ -87,10 +88,20 @@ export async function handleForecastRequest(event: H3Event, options: ForecastHan
   // ================================
 
   const period = (query.period as string) || 'next-month'
-  const customMonths = parseInt(query.months as string) || 1
-  const metric = (query.metric as string) || 'UNBLENDED_COST'
-  const granularity = (query.granularity as 'DAILY' | 'MONTHLY') || 'MONTHLY'
-  const environment = (query.environment as 'commercial' | 'govcloud') || 'commercial'
+  // Invalid values are a 400: "months=0" used to become 1 and unknown
+  // environment/metric/granularity values reached AWS as a 500.
+  const monthsParam = period === 'custom'
+    ? parseIntegerParam(query.months, 'Custom months', { min: 1, max: 12, fallback: 1 })
+    : { value: 1 } as ReturnType<typeof parseIntegerParam>
+  const metricParam = parseCostForecastMetric(query.metric)
+  const granularityParam = parseCostGranularity(query.granularity)
+  const environmentParam = parseCostEnvironment(query.environment)
+  const paramError = monthsParam.error || metricParam.error || granularityParam.error || environmentParam.error
+  if (paramError) return errors.badRequest(event, paramError)
+  const customMonths = monthsParam.value!
+  const metric = metricParam.value!
+  const granularity = granularityParam.value || 'MONTHLY'
+  const environment = environmentParam.value!
   const proforma = query.proforma === 'true' || query.proforma === true
   const proformaAccountId = (query.proformaAccountId as string) || process.env.AWS_PROFORMA_ACCOUNT_ID || '253821132832'
   const masterAccountId = (query.masterAccountId as string) || process.env.AWS_MASTER_ACCOUNT_ID || '205950196477'
