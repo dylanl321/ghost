@@ -1,4 +1,5 @@
 // Run in a US time zone: the bugs these guard against only show up west of UTC.
+/* eslint-disable import/first -- TZ must be set before the date helpers are exercised */
 process.env.TZ = 'America/Los_Angeles'
 
 import assert from 'node:assert/strict'

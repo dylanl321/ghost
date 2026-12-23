@@ -74,11 +74,15 @@ export async function saveFinancialPlan(input: {
     sourceHistoryKey: input.sourceHistoryKey,
     forecastComposition: input.forecastComposition
   }
-  const planItem: Record<string, unknown> = { ...(current || {}), pk: input.department, ...monthlyValueAttributes(input.monthlyValues) }
-  for (const month of input.removeMonths || []) {
+  // Attributes ('MM/YYYY') of months the caller wants removed, e.g. on revert of a first save
+  const removedAttributes = new Set((input.removeMonths || []).flatMap((month) => {
     const match = month.match(/^(\d{4})-(\d{2})-01$/)
-    if (match) delete planItem[`${match[2]}/${match[1]}`]
-  }
+    return match ? [`${match[2]}/${match[1]}`] : []
+  }))
+  const planItem: Record<string, unknown> = Object.fromEntries(
+    Object.entries({ ...(current || {}), pk: input.department, ...monthlyValueAttributes(input.monthlyValues) })
+      .filter(([key]) => !removedAttributes.has(key))
+  )
   const client = await getDynamoDBClient(plan.environment, undefined, plan.accountId)
   await client.send(new TransactWriteItemsCommand({
     TransactItems: [
