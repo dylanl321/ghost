@@ -105,3 +105,26 @@ export async function withTransientRetry<T>(
     }
   }
 }
+
+/** Most alerts one notifier run will page through for one month */
+export const MAX_RECENT_ALERTS_PER_MONTH = 2000
+
+/**
+ * Read every page of a recent-alerts query. A single call returns at most
+ * `pageSize` alerts, newest first, so in a burst (e.g. a month-end run that
+ * crosses many accounts' thresholds at once) the oldest alerts in the
+ * lookback window were silently dropped and never reached anyone's inbox.
+ */
+export async function collectAllAlertPages<T>(
+  fetchPage: (nextToken?: string) => Promise<{ alerts: T[], nextToken?: string }>,
+  maxAlerts: number = MAX_RECENT_ALERTS_PER_MONTH
+): Promise<{ alerts: T[], truncated: boolean }> {
+  const alerts: T[] = []
+  let token: string | undefined
+  do {
+    const page = await fetchPage(token)
+    alerts.push(...page.alerts)
+    token = page.nextToken
+  } while (token && alerts.length < maxAlerts)
+  return { alerts, truncated: Boolean(token) }
+}

@@ -6,10 +6,11 @@
  * can claim a report execution at a time.
  */
 
-import { PutItemCommand } from '@aws-sdk/client-dynamodb'
-import { marshall } from '@aws-sdk/util-dynamodb'
+import { randomUUID } from 'node:crypto'
+import { DeleteItemCommand, GetItemCommand, PutItemCommand } from '@aws-sdk/client-dynamodb'
+import { marshall, unmarshall } from '@aws-sdk/util-dynamodb'
 import { getDynamoDBClient } from '../lib/aws-client-factory'
-import { getItem, deleteItem } from './dynamodb'
+import { getItem } from './dynamodb'
 import { getTableName, getTableEnvironment, getTableAccountId } from '../lib/dynamodb-config'
 import { logger } from './logger'
 
@@ -29,13 +30,38 @@ function sleep(ms: number): Promise<void> {
   return new Promise(resolve => setTimeout(resolve, ms))
 }
 
+// Containers usually run the server as PID 1, and HOSTNAME can be unset, so
+// hostname + pid alone could match on two tasks; one would then "own" and
+// release the other's lock. A per-process suffix makes the owner unique.
+const CONTAINER_ID = `${process.env.HOSTNAME || 'local'}-${process.pid}-${randomUUID().slice(0, 8)}`
+
 /**
- * Generate a unique container ID for this instance
+ * Unique ID of this server process, written as the lock owner
  */
-function getContainerId(): string {
-  // In ECS, this would be the task ID or hostname
-  // For now, use hostname + process ID
-  return `${process.env.HOSTNAME || 'local'}-${process.pid}`
+export function getContainerId(): string {
+  return CONTAINER_ID
+}
+
+/**
+ * Lock key for a job that fires on a fixed minute grid (e.g. :05, :20, :35,
+ * :50). The key is the slot's start time, not the clock at the moment the
+ * callback ran, so two containers that fire a few hundred milliseconds apart
+ * across a minute boundary still compete for the same lock.
+ */
+export function slotLockKey(now: Date, periodMinutes: number, offsetMinutes = 0): string {
+  const periodMs = periodMinutes * 60_000
+  const offsetMs = offsetMinutes * 60_000
+  // A late tick (up to half a period) still belongs to the slot it was
+  // scheduled for; rounding rather than flooring also absorbs a tick that
+  // fires slightly early.
+  const slot = Math.round((now.getTime() - offsetMs) / periodMs) * periodMs + offsetMs
+  return new Date(slot).toISOString().substring(0, 16)
+}
+
+/** True when DynamoDB rejected a write because its condition did not hold */
+function isConditionalCheckFailed(error: any): boolean {
+  return error?.name === 'ConditionalCheckFailedException' ||
+    Boolean(error?.message?.includes('ConditionalCheckFailed'))
 }
 
 /**
@@ -79,61 +105,56 @@ export async function claimExecutionLock(
 
     // Retry delays for transient failures (ms). ConditionalCheckFailed is never retried.
     const retryDelays = [100, 300]
+    // Set once an attempt failed without a clear answer: the write may have
+    // landed even though the response was lost.
+    let previousAttemptUncertain = false
 
     for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
       try {
-        // Try to create the lock with a conditional write
-        // This will only succeed if no lock exists for this lockId
         const client = await getDynamoDBClient(environment, undefined, accountId)
 
         // A lock past its expiresAt belongs to a run that died without
         // releasing it. DynamoDB TTL can take up to 48 hours to delete it,
         // so treat it as free rather than waiting on TTL.
-        const command = new PutItemCommand({
+        //
+        // The conditional write is atomic, so its success alone proves we own
+        // the lock. (A follow-up eventually consistent read used to "verify"
+        // it; that read could miss the new item, the retry then hit our own
+        // lock, and the job was skipped by every container for that slot.)
+        await client.send(new PutItemCommand({
           TableName: tableName,
           Item: marshall(lock, { removeUndefinedValues: true }),
           ConditionExpression: 'attribute_not_exists(lockId) OR expiresAt < :now',
           ExpressionAttributeValues: marshall({ ':now': Math.floor(Date.now() / 1000) })
-        })
+        }))
 
-        await client.send(command)
-
-        // Additional check: verify we actually own the lock
-        // (in case of race condition with TTL expiry)
-        const verification = await getItem(
-          tableName,
-          { lockId },
-          environment,
-          accountId
-        )
-
-        if (verification && verification.claimedBy === lock.claimedBy) {
-          logger.info(`✓ Lock claimed by ${lock.claimedBy}: ${lockId}`)
-          return true
-        } else {
-          // Lock verification failed — another instance holds the lock or TTL race.
-          // This is a recoverable skip condition, not a fatal event.
-          if (attempt < retryDelays.length) {
-            logger.warn(`✗ Lock verification failed for ${lockId} (attempt ${attempt + 1}/${retryDelays.length + 1}), retrying after ${retryDelays[attempt]}ms...`)
-            await sleep(retryDelays[attempt])
-            continue
-          }
-          logger.warn(`✗ Lock verification failed for ${lockId} — skipping this tick, lock held elsewhere`)
-          return false
-        }
+        logger.info(`✓ Lock claimed by ${lock.claimedBy}: ${lockId}`)
+        return true
       } catch (error: any) {
-        // ConditionalCheckFailedException means another container definitely has the lock — don't retry
-        if (error.name === 'ConditionalCheckFailedException' ||
-            error.message?.includes('ConditionalCheckFailed')) {
+        if (isConditionalCheckFailed(error)) {
+          // If an earlier attempt timed out after its write landed, the lock
+          // that blocks us now is our own.
+          if (previousAttemptUncertain && await isLockOwnedBy(lockId, lock.claimedBy, tableName, environment, accountId)) {
+            logger.info(`✓ Lock claimed by ${lock.claimedBy} (confirmed after retry): ${lockId}`)
+            return true
+          }
           logger.info(`✗ Lock already claimed by another container: ${lockId}`)
           return false
         }
 
+        previousAttemptUncertain = true
+
         // For other transient errors, retry if attempts remain
         if (attempt < retryDelays.length) {
           logger.warn(`Error claiming lock ${lockId} (attempt ${attempt + 1}/${retryDelays.length + 1}), retrying after ${retryDelays[attempt]}ms:`, error)
-          await sleep(retryDelays[attempt])
+          await sleep(retryDelays[attempt]!)
           continue
+        }
+
+        // A write that may have landed is still ours if it did
+        if (await isLockOwnedBy(lockId, lock.claimedBy, tableName, environment, accountId)) {
+          logger.info(`✓ Lock claimed by ${lock.claimedBy} (confirmed after errors): ${lockId}`)
+          return true
         }
 
         // All retries exhausted — log at warn (not error/fatal), this is a skip condition
@@ -146,6 +167,31 @@ export async function claimExecutionLock(
     return false
   } catch (error: any) {
     logger.error('Error in claimExecutionLock:', error)
+    return false
+  }
+}
+
+/**
+ * Strongly consistent check of the lock's current owner. Any error counts as
+ * "not ours", so the caller skips rather than risks a double run.
+ */
+async function isLockOwnedBy(
+  lockId: string,
+  owner: string,
+  tableName: string,
+  environment: 'commercial' | 'govcloud',
+  accountId?: string
+): Promise<boolean> {
+  try {
+    const client = await getDynamoDBClient(environment, undefined, accountId)
+    const response = await client.send(new GetItemCommand({
+      TableName: tableName,
+      Key: marshall({ lockId }),
+      ConsistentRead: true
+    }))
+    return Boolean(response.Item && unmarshall(response.Item).claimedBy === owner)
+  } catch (error) {
+    logger.warn(`Could not read lock ${lockId} to confirm its owner:`, error)
     return false
   }
 }
@@ -164,31 +210,23 @@ export async function releaseExecutionLock(
     const accountId = await getTableAccountId('reportExecutionLocks')
     const lockId = createLockId(reportId, scheduledTime)
 
-    // First, check if we own the lock
-    const lock = await getItem(
-      tableName,
-      { lockId },
-      environment,
-      accountId
-    ) as ExecutionLock | null
-
-    if (!lock) {
-      logger.debug(`No lock found to release: ${lockId}`)
-      return true // Lock doesn't exist, that's fine
+    // Delete only while we still own it. A separate read-then-delete could
+    // remove a lock another container claimed after ours expired.
+    const client = await getDynamoDBClient(environment, undefined, accountId)
+    try {
+      await client.send(new DeleteItemCommand({
+        TableName: tableName,
+        Key: marshall({ lockId }),
+        ConditionExpression: 'attribute_not_exists(lockId) OR claimedBy = :owner',
+        ExpressionAttributeValues: marshall({ ':owner': getContainerId() })
+      }))
+    } catch (error: any) {
+      if (isConditionalCheckFailed(error)) {
+        logger.warn(`Cannot release lock ${lockId} - owned by another container`)
+        return false
+      }
+      throw error
     }
-
-    if (lock.claimedBy !== getContainerId()) {
-      logger.warn(`Cannot release lock ${lockId} - owned by ${lock.claimedBy}, not us`)
-      return false
-    }
-
-    // Delete the lock
-    await deleteItem(
-      tableName,
-      { lockId },
-      environment,
-      accountId
-    )
 
     logger.info(`✓ Lock released: ${lockId}`)
     return true
@@ -254,12 +292,11 @@ export async function cleanupStaleLocks(maxAgeMinutes: number = STALE_LOCK_MAX_A
 
     logger.info(`Cleaning up execution locks older than ${maxAgeMinutes} minutes...`)
 
-    // Import scanItems for scanning the table
-    const { scanItems } = await import('./dynamodb')
+    // Import scanAllItems for scanning the table
+    const { scanAllItems } = await import('./dynamodb')
 
-    // Scan all locks (no filter, no limit, no nextToken, then environment and accountId)
-    const result = await scanItems(tableName, undefined, undefined, undefined, environment, undefined, undefined, accountId)
-    const locks = result.items as ExecutionLock[]
+    // Every page: a single scan stops at 1 MB and left older locks behind
+    const locks = await scanAllItems(tableName, undefined, environment, undefined, undefined, accountId) as ExecutionLock[]
 
     if (!locks || locks.length === 0) {
       logger.debug('  No locks found to clean up')
@@ -268,6 +305,7 @@ export async function cleanupStaleLocks(maxAgeMinutes: number = STALE_LOCK_MAX_A
 
     const cutoffTime = Date.now() - (maxAgeMinutes * 60 * 1000)
     let deletedCount = 0
+    const client = await getDynamoDBClient(environment, undefined, accountId)
 
     // Delete locks older than cutoff
     for (const lock of locks) {
@@ -276,14 +314,19 @@ export async function cleanupStaleLocks(maxAgeMinutes: number = STALE_LOCK_MAX_A
       if (lockAge < cutoffTime) {
         logger.info(`  → Deleting stale lock: ${lock.lockId} (claimed by ${lock.claimedBy} at ${lock.claimedAt})`)
 
-        await deleteItem(
-          tableName,
-          { lockId: lock.lockId },
-          environment,
-          accountId
-        )
-
-        deletedCount++
+        // Conditional on the claim we saw: if another container re-claimed
+        // the lock after the scan, its fresh lock is left alone.
+        try {
+          await client.send(new DeleteItemCommand({
+            TableName: tableName,
+            Key: marshall({ lockId: lock.lockId }),
+            ConditionExpression: 'claimedAt = :claimedAt',
+            ExpressionAttributeValues: marshall({ ':claimedAt': lock.claimedAt })
+          }))
+          deletedCount++
+        } catch (error: any) {
+          if (!isConditionalCheckFailed(error)) throw error
+        }
       }
     }
 

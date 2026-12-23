@@ -11,7 +11,7 @@
 
 import { getAlertsByMonth } from './budget-alerts'
 import { sendUserNotification } from './notification-service'
-import { withTransientRetry } from './budget-alert-retry'
+import { collectAllAlertPages, withTransientRetry } from './budget-alert-retry'
 import { logger } from './logger'
 import type { BudgetAlert, BudgetAlertLevel } from '#shared/types/budget-alerts'
 import type { NotificationSeverity } from '#shared/types/notifications'
@@ -86,14 +86,21 @@ export async function processRecentBudgetAlerts(): Promise<{ processed: number; 
   // completion. Per-notification send failures below remain contained.
   const alerts: BudgetAlert[] = []
   for (const queryMonth of months) {
-    const result = await withTransientRetry(
+    const result = await collectAllAlertPages(nextToken => withTransientRetry(
       () => getAlertsByMonth(queryMonth, {
         dateFrom,
         limit: 100,
+        nextToken,
         sortOrder: 'desc'
       }),
       { component: 'budget-alert-notifier', operation: 'getAlertsByMonth', month: queryMonth }
-    )
+    ))
+    if (result.truncated) {
+      logger.warn('[BudgetAlertNotifier] Alert volume exceeded the per-run cap; older alerts in the window were not processed', {
+        month: queryMonth,
+        processed: result.alerts.length
+      })
+    }
     alerts.push(...result.alerts)
   }
 

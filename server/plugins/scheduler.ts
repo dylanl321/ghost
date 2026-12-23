@@ -5,7 +5,7 @@
 
 import { Cron } from 'croner'
 import { processScheduledReports } from '../utils/report-scheduler'
-import { cleanupStaleLocks, claimExecutionLock, releaseExecutionLock, STALE_LOCK_MAX_AGE_MINUTES } from '../utils/execution-locks'
+import { cleanupStaleLocks, claimExecutionLock, releaseExecutionLock, slotLockKey, STALE_LOCK_MAX_AGE_MINUTES } from '../utils/execution-locks'
 import { logger } from '../utils/logger'
 import { markJobRunning, markJobComplete, logJobCompletion, waitForActiveJobs } from '../utils/job-tracker'
 import { writeSourceHeartbeat } from '../utils/source-heartbeat'
@@ -230,7 +230,10 @@ export default defineNitroPlugin(async (nitroApp) => {
 
   // Budget alert notifier — every 15 minutes at :05, :20, :35, :50
   budgetAlertJob = new Cron('5,20,35,50 * * * *', { protect: true }, async () => {
-    const windowKey = new Date().toISOString().substring(0, 16) // YYYY-MM-DDTHH:MM
+    // Keyed by the :05/:20/:35/:50 slot rather than the clock minute, so a
+    // container that fires a moment later (e.g. at :05:00.2 vs :04:59.9)
+    // still finds the lock instead of processing the window again.
+    const windowKey = slotLockKey(new Date(), 15, 5) // YYYY-MM-DDTHH:MM
     const start = performance.now()
     markJobRunning('budget-alert-notifier')
     try {

@@ -104,6 +104,40 @@ async function getGraphHeaders(event: H3Event, requiresConsistencyLevel: boolean
   return headers
 }
 
+/** Per-attempt limit for a Graph call; Node's fetch otherwise waits 5 minutes for headers */
+const GRAPH_REQUEST_TIMEOUT_MS = Number.parseInt(process.env.ENTRA_GRAPH_TIMEOUT_MS || '', 10) || 30_000
+
+/** Longest Retry-After we will sleep for inside one request */
+const MAX_RETRY_AFTER_MS = 30_000
+
+/**
+ * Delay for a 429, from Retry-After (delta-seconds or an HTTP date), capped
+ * so a large value cannot hold the request open. Falls back to exponential
+ * backoff when the header is missing or unreadable (parseInt of a date was
+ * NaN, which setTimeout treats as 0, so retries fired back to back).
+ */
+export function graphRetryDelayMs(retryAfter: string | null, attempt: number, now: number = Date.now()): number {
+  const fallback = Math.pow(2, attempt) * 1000
+  if (!retryAfter) return Math.min(fallback, MAX_RETRY_AFTER_MS)
+  const seconds = Number(retryAfter.trim())
+  let delay = Number.isFinite(seconds) ? seconds * 1000 : Date.parse(retryAfter) - now
+  if (!Number.isFinite(delay)) delay = fallback
+  return Math.min(Math.max(delay, 0), MAX_RETRY_AFTER_MS)
+}
+
+/**
+ * Whether a failed Graph attempt is worth repeating: network failures,
+ * timeouts, throttling and 5xx. Auth errors, other 4xx and a caller's own
+ * cancellation fail at once instead of being retried with backoff.
+ */
+export function isRetryableGraphError(error: unknown, callerSignal?: AbortSignal | null): boolean {
+  if (callerSignal?.aborted) return false
+  const status = (error as { statusCode?: number, status?: number } | null)?.statusCode ??
+    (error as { status?: number } | null)?.status
+  if (typeof status === 'number') return status === 429 || status >= 500
+  return true
+}
+
 /**
  * Make a Graph API request with retry logic
  */
@@ -136,8 +170,10 @@ export async function graphRequest<T>(
   while (retries <= maxRetries) {
     try {
       const headers = await getGraphHeaders(event, requiresConsistencyLevel)
+      const timeout = AbortSignal.timeout(GRAPH_REQUEST_TIMEOUT_MS)
       const response = await fetch(url, {
         ...options,
+        signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
         headers: {
           ...headers,
           ...options.headers
@@ -158,8 +194,7 @@ export async function graphRequest<T>(
         
         // Handle rate limiting
         if (response.status === 429) {
-          const retryAfter = response.headers.get('Retry-After')
-          const delay = retryAfter ? parseInt(retryAfter) * 1000 : Math.pow(2, retries) * 1000
+          const delay = graphRetryDelayMs(response.headers.get('Retry-After'), retries)
           
           if (retries < maxRetries) {
             logger.info(`Rate limited, retrying after ${delay}ms...`)
@@ -199,14 +234,14 @@ export async function graphRequest<T>(
           })
         }
         
-        throw new Error(errorMessage)
+        throw Object.assign(new Error(errorMessage), { status: response.status })
       }
       
       const data = await response.json()
       logger.info(`Graph API success: Retrieved ${data.value?.length || 'unknown'} items`)
       return data
     } catch (error) {
-      if (retries >= maxRetries) {
+      if (retries >= maxRetries || !isRetryableGraphError(error, options.signal)) {
         throw error
       }
       

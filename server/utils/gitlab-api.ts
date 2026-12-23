@@ -10,6 +10,8 @@ import { getCacheManager } from './cache-manager'
 // GitLab API configuration
 const GITLAB_TOKEN = process.env.GITLAB_API_TOKEN || ''
 const CACHE_TTL_SECONDS = 1800 // 30 minutes cache for GitLab data
+// Without a limit, an unreachable GitLab held the request for Node's 5-minute default
+const GITLAB_REQUEST_TIMEOUT_MS = 15_000
 
 // The base URL is taken from job_url so several GitLab instances work. job_url
 // comes from pipeline telemetry, so the token is only sent over https, and only
@@ -196,7 +198,8 @@ export async function getGitLabJobDetails(jobUrl: string): Promise<GitLabJobDeta
     const response = await fetch(apiUrl, {
       headers: {
         'PRIVATE-TOKEN': GITLAB_TOKEN
-      }
+      },
+      signal: AbortSignal.timeout(GITLAB_REQUEST_TIMEOUT_MS)
     })
 
     if (!response.ok) {
@@ -256,7 +259,8 @@ export async function findMergeRequestForCommit(jobUrl: string, commitSha: strin
     const response = await fetch(apiUrl, {
       headers: {
         'PRIVATE-TOKEN': GITLAB_TOKEN
-      }
+      },
+      signal: AbortSignal.timeout(GITLAB_REQUEST_TIMEOUT_MS)
     })
 
     if (!response.ok) {

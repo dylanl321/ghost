@@ -242,7 +242,9 @@ export const defaultCollaborationGraphDelegationRuntime: CollaborationGraphDeleg
         grant_type: 'refresh_token',
         refresh_token: refreshToken,
         scope: `openid offline_access ${REQUIRED_GRAPH_MEMBERSHIP_SCOPE}`
-      })
+      }),
+      // Bound the refresh so a hung token endpoint fails promptly
+      signal: AbortSignal.timeout(15_000)
     })
     const body = (await response.json().catch(() => ({}))) as Omit<EntraTokenResponse, 'ok' | 'status'>
     return { ok: response.ok, status: response.status, ...body }
