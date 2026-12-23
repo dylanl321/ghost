@@ -102,6 +102,10 @@ code_quality_check:
     - echo "Running automated tests..."
     - npm test
 
+    # ESLint must stay at 0 errors (warnings are allowed)
+    - echo "Running ESLint..."
+    - npm run check:lint -- --quiet
+
     # TypeScript strict checking (non-blocking until existing errors are resolved)
     - echo "Checking TypeScript types..."
     - npx nuxi typecheck || echo "TypeScript typecheck completed with errors (non-blocking)"
