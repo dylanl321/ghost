@@ -151,6 +151,7 @@
         :columns="toTableColumns(columns)"
         class="min-w-full"
         v-model:sorting="sorting"
+        :sorting-options="{ manualSorting: true }"
       >
         <!-- Account Name Column -->
         <template #accountName-cell="{ row: { original: row } }">
@@ -165,10 +166,10 @@
         <!-- Alert Status Column (OK / Exceeded) with Popover -->
         <template #alertStatus-cell="{ row: { original: row } }">
           <UPopover v-if="row.alertsThisMonth > 0 || row.hasOverspend" mode="hover">
-            <div class="flex items-center gap-1.5 cursor-pointer">
+            <button type="button" class="flex items-center gap-1.5 cursor-pointer" @click="emit('view-account', row.accountId)">
               <UIcon name="i-heroicons-exclamation-triangle" class="w-4 h-4 text-yellow-400" />
               <span class="text-yellow-400 hover:underline">Exceeded ({{ row.alertsThisMonth }})</span>
-            </div>
+            </button>
             <template #content>
               <div class="p-3 min-w-[280px] max-w-[350px]">
                 <div class="text-sm font-semibold mb-2 text-gray-900 dark:text-gray-200">Recent Alerts</div>
@@ -192,12 +193,13 @@
                 </div>
                 <div v-else class="text-sm text-gray-600 dark:text-gray-400">No recent alerts available</div>
                 <div v-if="row.alertsThisMonth > 5" class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-700">
-                  <NuxtLink
-                    :to="`/account/${row.accountId}?tab=alerts`"
+                  <button
+                    type="button"
                     class="text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                    @click="emit('view-account', row.accountId)"
                   >
                     View all {{ row.alertsThisMonth }} alerts
-                  </NuxtLink>
+                  </button>
                 </div>
               </div>
             </template>
@@ -264,6 +266,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, watch } from 'vue'
+import { sortBudgetOverviewRows } from '~/utils/budget-alerts-overview'
 
 const logger = createLogger('BudgetAlertsOverviewPanel')
 
@@ -341,9 +344,13 @@ const filteredAccounts = computed(() => {
   })
 })
 
+// Sort the whole filtered list, then paginate (the table itself is in manual sorting
+// mode, so it no longer reorders only the visible page)
+const sortedAccounts = computed(() => sortBudgetOverviewRows(filteredAccounts.value, sorting.value))
+
 const paginatedAccounts = computed(() => {
   const start = (page.value - 1) * pageCount
-  return filteredAccounts.value.slice(start, start + pageCount)
+  return sortedAccounts.value.slice(start, start + pageCount)
 })
 
 // Methods
@@ -477,7 +484,7 @@ async function fetchOverview() {
 }
 
 // Reset page when filters change
-watch([searchQuery, statusFilter], () => {
+watch([searchQuery, statusFilter, sorting], () => {
   page.value = 1
 })
 

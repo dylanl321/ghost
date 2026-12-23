@@ -62,8 +62,8 @@
             <p class="text-sm text-gray-500 dark:text-gray-400">Closed-month direct usage allocated from the account pro forma total</p>
           </div>
           <div v-if="report.allocation.status === 'available'" class="flex gap-2">
-            <UButton :to="exportUrl('csv')" icon="i-heroicons-arrow-down-tray" color="neutral" variant="soft">CSV</UButton>
-            <UButton :to="exportUrl('xlsx')" icon="i-heroicons-table-cells" color="neutral" variant="soft">XLSX</UButton>
+            <UButton :to="exportUrl('csv')" external download icon="i-heroicons-arrow-down-tray" color="neutral" variant="soft">CSV</UButton>
+            <UButton :to="exportUrl('xlsx')" external download icon="i-heroicons-table-cells" color="neutral" variant="soft">XLSX</UButton>
           </div>
         </header>
         <UAlert

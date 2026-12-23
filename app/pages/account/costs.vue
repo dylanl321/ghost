@@ -515,6 +515,23 @@
           </div>
         </div>
       </div>
+
+    <!-- Forecast import, opened from the "Upload forecast" attention action -->
+    <UModal v-model:open="showForecastUpload" scrollable>
+      <template #content>
+        <UCard>
+          <template #header>
+            <h3 class="text-lg font-semibold text-white">Import Forecast Data</h3>
+          </template>
+          <ForecastUpload @close="showForecastUpload = false" />
+          <template #footer>
+            <div class="flex justify-end">
+              <UButton variant="ghost" @click="showForecastUpload = false">Close</UButton>
+            </div>
+          </template>
+        </UCard>
+      </template>
+    </UModal>
   </div>
 </template>
 
@@ -1200,6 +1217,8 @@ const handleSelectGroup = (accountIds: string[]) => {
 
 // Navigate to the Budget Health tab and scroll to the alerts table
 const navigateToBudgetAlerts = () => {
+  // Compare mode hides the chart tabs, so leave it or the badge appears to do nothing
+  compareMode.value = false
   activeChartTab.value = 'budget-health'
   // Wait for tab content to render before scrolling
   nextTick(() => {
@@ -1534,6 +1553,11 @@ const attentionItems = computed<AttentionItem[]>(() => buildAttentionItems({
     ? { ...item, action: { label: 'Open budget alerts', type: 'open-alerts' as const } }
     : item))
 
+// Forecast import modal (same permission as the Cost Settings import button)
+const { can: canRole } = useUserRoles()
+const canImportForecast = computed(() => canRole('forecast.import'))
+const showForecastUpload = ref(false)
+
 const handleAttentionAction = (item: AttentionItem) => {
   switch (item.action.type) {
     case 'focus-account':
@@ -1549,7 +1573,10 @@ const handleAttentionAction = (item: AttentionItem) => {
       selectedTimeframe.value = 'thisMonth'
       break
     case 'open-forecast-upload':
-      activeChartTab.value = 'forecast'
+      // The forecast tab only lists data; the importer lives in a modal. Users without
+      // import permission still land on the forecast tab to see what is loaded.
+      if (canImportForecast.value) showForecastUpload.value = true
+      else activeChartTab.value = 'forecast'
       break
     case 'open-tag-compliance':
       navigateTo('/admin/costs/tag-compliance')
@@ -1611,6 +1638,9 @@ watch([activeChartTab, selectedTag, tagView], () => {
 
 // Activity tracking for cost dashboard interactions
 watch(selectedTimeframe, (val) => { if (initialized.value) logUserAction('cost.timeframe_change', `timeframe:${val}`) })
+// Decommissioned accounts are only fetched for historical timeframes (they can have past
+// costs), so crossing between current and historical timeframes must reload the list.
+watch(isHistoricalTimeframe, () => { if (initialized.value) loadAccounts() })
 watch(activeTab, (val) => { if (initialized.value) logUserAction('cost.tab_switch', `tab:${val}`) })
 watch(activeChartTab, (val) => { if (initialized.value) logUserAction('cost.tab_switch', `chartTab:${val}`) })
 watch(dataMode, (val) => { if (initialized.value) { logUserAction('cost.mode_toggle', `mode:${val}`); useEventBus().emit('cost.data_mode_toggled', { mode: val }) } })

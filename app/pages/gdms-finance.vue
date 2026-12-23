@@ -373,6 +373,10 @@
                     <div class="flex items-center gap-2"><UButton color="neutral" :variant="showNextForecastYear ? 'soft' : 'ghost'" icon="i-heroicons-calendar-days" size="sm" @click="showNextForecastYear = !showNextForecastYear">{{ showNextForecastYear ? `${selectedYear} + ${selectedYear + 1}` : selectedYear }}</UButton><UButton color="neutral" variant="ghost" icon="i-heroicons-x-mark-20-solid" size="sm" @click="showForecastPreview = false" /></div>
                   </div>
                 </template>
+                <!-- View switcher: the Actuals and Accounts views were unreachable without it -->
+                <div class="mb-4 flex gap-1 border-b border-gray-200 dark:border-gray-700" role="tablist">
+                  <button v-for="view in forecastPreviewViews" :key="view.id" type="button" role="tab" :aria-selected="previewView === view.id" class="px-3 py-2 text-sm border-b-2 -mb-px" :class="previewView === view.id ? 'border-blue-500 text-blue-600 dark:text-blue-300' : 'border-transparent text-gray-500 hover:text-gray-300'" @click="previewView = view.id">{{ view.label }}</button>
+                </div>
                 <div class="max-h-[58vh] overflow-y-auto space-y-5">
                   <div v-if="previewView === 'overview'" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
                     <div class="rounded-lg bg-gray-50 p-3 dark:bg-gray-800"><div class="text-xs font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">Plan Change</div><div class="mt-1 text-xl font-semibold" :class="forecastPreviewMetrics.delta >= 0 ? 'text-red-500' : 'text-emerald-500'">{{ forecastPreviewMetrics.delta >= 0 ? '+' : '' }}{{ formatCurrency(forecastPreviewMetrics.delta, 0) }}</div><div class="mt-1 text-xs text-gray-500">{{ forecastYearLabel }}</div></div>
@@ -540,12 +544,7 @@
                     <td class="py-3 pl-4"></td>
                   </tr>
                   <!-- Category rows -->
-                  <tr v-for="cat in activeDept.categories.filter(c => c.name !== 'Secret Cloud').slice().sort((a, b) => {
-                    const aOver = a.ytdActual > a.ytdBudget && a.ytdBudget > 0
-                    const bOver = b.ytdActual > b.ytdBudget && b.ytdBudget > 0
-                    if (aOver !== bOver) return aOver ? -1 : 1
-                    return Math.abs(b.ytdVariance) - Math.abs(a.ytdVariance)
-                  })" :key="cat.name">
+                  <tr v-for="cat in sortedCategories" :key="cat.name">
                     <td class="py-3 pr-4">
                       <div class="flex items-center gap-2">
                         <div class="w-1 h-4 rounded-full flex-shrink-0"
@@ -827,6 +826,11 @@ const showForecastPreview = ref(false)
 const forecastPreview = ref<any>(null)
 const showNextForecastYear = ref(false)
 const previewView = ref<'overview' | 'actuals' | 'accounts'>('overview')
+const forecastPreviewViews: Array<{ id: 'overview' | 'actuals' | 'accounts', label: string }> = [
+  { id: 'overview', label: 'Overview' },
+  { id: 'actuals', label: 'Actuals' },
+  { id: 'accounts', label: 'Accounts' }
+]
 const forecastError = ref<string | null>(null)
 const forecastErrorDetails = ref<Record<string, unknown> | null>(null)
 const forecastNotice = ref<string | null>(null)
@@ -1495,8 +1499,9 @@ const gdmsCloudAdjustment = computed<{ plan: number; actual: number }>(() => {
 })
 
 // ── Cost Breakdown sort ──
-type CatSortKey = 'name' | 'ytdBudget' | 'ytdActual' | 'ytdVariance'
-const catSortKey = ref<CatSortKey>('ytdVariance')
+// 'material' is the default order: over-plan categories first, then by size of variance
+type CatSortKey = 'material' | 'name' | 'ytdBudget' | 'ytdActual' | 'ytdVariance'
+const catSortKey = ref<CatSortKey>('material')
 const catSortAsc = ref(false)
 
 function setCatSort(key: CatSortKey) {
@@ -1515,6 +1520,12 @@ const sortedCategories = computed(() => {
   const key = catSortKey.value
   const dir = catSortAsc.value ? 1 : -1
   return [...cats].sort((a, b) => {
+    if (key === 'material') {
+      const aOver = a.ytdActual > a.ytdBudget && a.ytdBudget > 0
+      const bOver = b.ytdActual > b.ytdBudget && b.ytdBudget > 0
+      if (aOver !== bOver) return aOver ? -1 : 1
+      return Math.abs(b.ytdVariance) - Math.abs(a.ytdVariance)
+    }
     if (key === 'name') return dir * a.name.localeCompare(b.name)
     const aVal = key === 'ytdBudget'
       ? (a.name === 'GDMS Cloud' ? a.ytdBudget + gdmsCloudAdjustment.value.plan : a.ytdBudget)

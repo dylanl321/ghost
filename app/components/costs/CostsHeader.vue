@@ -808,7 +808,9 @@ async function handleScheduleSubmit(data: any) {
       icon: 'i-heroicons-check-circle',
       color: 'green'
     })
+    // Either modal can submit; the advanced form does not close itself
     showSimpleModal.value = false
+    showAdvancedModal.value = false
   } else {
     toast.add({
       title: 'Error',
