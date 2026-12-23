@@ -7,7 +7,7 @@ import { sendSuccess, errors } from '../../../utils/api-response'
 import { isUserAdmin } from '../../../utils/user-roles'
 import { getUserSession } from '../../../utils/entra/session'
 import { createAccountNote } from '../../../lib/account-notes'
-import { sendEmail } from '../../../utils/email-service'
+import { sendEmail, escapeHtml } from '../../../utils/email-service'
 import type { CreateNoteRequest } from '../../../shared/types/account-notes'
 import { logger } from '../../../utils/logger'
 
@@ -65,22 +65,32 @@ export default defineEventHandler(async (event) => {
           ? body.content.substring(0, 200) + '...'
           : body.content
 
-        // Send to each mentioned user
+        const subject = `You were mentioned in a note for AWS Account ${accountId}`
+        const text = [
+          'Hello,',
+          '',
+          `You were mentioned in a note by ${userEmail} for AWS Account ${accountId}.`,
+          '',
+          'Note:',
+          notePreview,
+          '',
+          'View the full note in GHOST dashboard.'
+        ].join('\n')
+        const html = `<p>Hello,</p>
+<p>You were mentioned in a note by ${escapeHtml(userEmail)} for AWS Account ${escapeHtml(accountId)}.</p>
+<p><strong>Note:</strong></p>
+<blockquote style="white-space:pre-wrap">${escapeHtml(notePreview)}</blockquote>
+<p>View the full note in GHOST dashboard.</p>`
+
+        // Send to each mentioned user. sendEmail takes a list and an html
+        // body; the old call passed a string and `body`, so it failed inside
+        // sendEmail and no mention email was ever delivered. sendEmail also
+        // reports failure in its result rather than throwing.
         for (const mentionedEmail of mentionedUsers) {
-          await sendEmail({
-            to: mentionedEmail,
-            subject: `You were mentioned in a note for AWS Account ${accountId}`,
-            body: `
-Hello,
-
-You were mentioned in a note by ${userEmail} for AWS Account ${accountId}.
-
-Note:
-${notePreview}
-
-View the full note in GHOST dashboard.
-            `.trim()
-          })
+          const result = await sendEmail({ to: [mentionedEmail], subject, html, text })
+          if (!result.success) {
+            logger.warn('Failed to send mention notification', { accountId, error: result.error })
+          }
         }
       } catch (emailError: any) {
         logger.error('Failed to send mention notifications:', emailError)

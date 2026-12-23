@@ -18,7 +18,9 @@ async function getGraphApplicationToken(): Promise<string> {
     scope: `${graphBase}/.default`
   })
   const response = await fetch(`${loginBase}/${tenantId}/oauth2/v2.0/token`, {
-    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body,
+    // A hung token endpoint would otherwise stall the export for minutes
+    signal: AbortSignal.timeout(15_000)
   })
   if (!response.ok) throw new Error(`Entra application authentication failed: HTTP ${response.status}`)
   const token = await response.json() as { access_token?: string; expires_in?: number }

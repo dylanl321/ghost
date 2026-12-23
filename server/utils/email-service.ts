@@ -246,42 +246,63 @@ export async function sendReportEmail(
   const timestamp = new Date().toISOString()
 
   try {
-    const result = await sendEmail({
-      to: recipients,
-      subject,
-      html: htmlBody,
-      text: stripHtml(htmlBody),
-      attachments: [
-        {
-          filename: reportFilename,
-          content: reportBuffer,
-          contentType: contentTypeMap[reportFormat]
-        }
-      ]
-    })
+    // SES rejects a message with more than 50 destinations, which failed the
+    // whole report for a long recipient list. Send in batches and record each
+    // recipient's own result.
+    const deliveryRecipients: EmailDeliveryRecipient[] = []
+    const messageIds: string[] = []
+    const errors: string[] = []
 
-    // Build delivery details for tracking
-    const deliveryRecipients: EmailDeliveryRecipient[] = recipients.map(email => ({
-      email,
-      status: result.success ? 'sent' : 'failed',
-      messageId: result.messageId,
-      error: result.success ? undefined : result.error,
-      timestamp
-    }))
+    for (const batch of chunkRecipients(recipients)) {
+      const result = await sendEmail({
+        to: batch,
+        subject,
+        html: htmlBody,
+        text: stripHtml(htmlBody),
+        attachments: [
+          {
+            filename: reportFilename,
+            content: reportBuffer,
+            contentType: contentTypeMap[reportFormat]
+          }
+        ]
+      })
+
+      if (result.messageId) messageIds.push(result.messageId)
+      if (!result.success) errors.push(result.error || 'Failed to send email')
+
+      for (const email of batch) {
+        deliveryRecipients.push({
+          email,
+          status: result.success ? 'sent' : 'failed',
+          messageId: result.messageId,
+          error: result.success ? undefined : result.error,
+          timestamp
+        })
+      }
+    }
+
+    const totalSent = deliveryRecipients.filter(r => r.status === 'sent').length
+    const totalFailed = deliveryRecipients.length - totalSent
 
     const deliveryDetails: EmailDeliveryDetails = {
       subject,
       bodyPreview: stripHtml(htmlBody).substring(0, 500),
       htmlBody,
       recipients: deliveryRecipients,
-      totalSent: result.success ? recipients.length : 0,
-      totalFailed: result.success ? 0 : recipients.length,
-      sesMessageId: result.messageId
+      totalSent,
+      totalFailed,
+      sesMessageId: messageIds[0]
     }
 
+    const success = totalFailed === 0
     return {
-      success: result.success,
-      error: result.error,
+      success,
+      error: success
+        ? undefined
+        : totalSent > 0
+          ? `Sent to ${totalSent} of ${recipients.length} recipients: ${errors[0]}`
+          : errors[0],
       deliveryDetails
     }
   } catch (error: any) {
@@ -310,13 +331,27 @@ export async function sendReportEmail(
   }
 }
 
+/** SES SendRawEmail accepts at most 50 destinations per message */
+export const SES_MAX_DESTINATIONS = 50
+
+/** Split a recipient list into SES-sized batches */
+export function chunkRecipients(recipients: string[], size: number = SES_MAX_DESTINATIONS): string[][] {
+  const batches: string[][] = []
+  for (let i = 0; i < recipients.length; i += size) {
+    batches.push(recipients.slice(i, i + size))
+  }
+  return batches
+}
+
 /**
  * Strip HTML tags for plain text version
  */
-function stripHtml(html: string): string {
+export function stripHtml(html: string): string {
+  // [\s\S] rather than . so a multi-line <style> block (the usual shape)
+  // is removed instead of leaking CSS into the plain-text part
   return html
-    .replace(/<style[^>]*>.*?<\/style>/gi, '')
-    .replace(/<script[^>]*>.*?<\/script>/gi, '')
+    .replace(/<style[^>]*>[\s\S]*?<\/style>/gi, '')
+    .replace(/<script[^>]*>[\s\S]*?<\/script>/gi, '')
     .replace(/<[^>]+>/g, '')
     .replace(/\s+/g, ' ')
     .trim()

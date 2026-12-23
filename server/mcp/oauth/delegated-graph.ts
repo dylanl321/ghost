@@ -103,7 +103,9 @@ async function refreshGraphAccessToken(principal: GhostMcpPrincipal): Promise<st
       client_secret: clientSecret,
       grant_type: 'refresh_token',
       refresh_token: delegation.bundle.refreshToken
-    })
+    }),
+    // Bound the refresh so a hung token endpoint fails the tool call promptly
+    signal: AbortSignal.timeout(15_000)
   })
   const token = await response.json() as {
     access_token?: string

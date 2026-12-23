@@ -8,7 +8,14 @@ import { createEntraServiceEvent } from './entra/service-session'
 
 export async function processDatasetExportMessage(message: Message): Promise<void> {
   if (!message.Body || !message.ReceiptHandle) return
-  const { jobId } = JSON.parse(message.Body) as { jobId?: string }
+  // A body that is not JSON can never succeed. Throwing here left it on the
+  // queue to be received and fail again every visibility timeout.
+  let jobId: string | undefined
+  try {
+    jobId = (JSON.parse(message.Body) as { jobId?: string } | null)?.jobId
+  } catch {
+    logger.warn('[Dataset Export Worker] Dropping message with a malformed body')
+  }
   if (!jobId) return deleteDatasetExportMessage(message.ReceiptHandle)
   const receiveCount = Number(message.Attributes?.ApproximateReceiveCount || 1)
   const initial = await getDatasetExportJob(jobId)
@@ -22,6 +29,9 @@ export async function processDatasetExportMessage(message: Message): Promise<voi
   const visibility = setInterval(() => extendDatasetExportVisibility(message.ReceiptHandle!).catch(() => undefined), 300_000)
   heartbeat.unref?.(); cancellation.unref?.(); visibility.unref?.()
   let s3Key: string | undefined
+  // Set once the job is recorded complete. A failure after that point (the
+  // SQS delete) must not delete the finished file or mark the job failed.
+  let completed = false
 
   try {
     const startedAt = new Date().toISOString()
@@ -46,8 +56,15 @@ export async function processDatasetExportMessage(message: Message): Promise<voi
       status: 'complete', phase: 'Complete', progressPercent: 100, s3Key, filename: result.filename,
       mimeType: result.mimeType, sizeBytes: result.buffer.length, completedAt, heartbeatAt: completedAt
     })
+    completed = true
     await deleteDatasetExportMessage(message.ReceiptHandle)
   } catch (error: any) {
+    if (completed) {
+      // The export is done; a redelivered message sees status 'complete'
+      // and is deleted without rerunning.
+      logger.warn(`[Dataset Export Worker] ${jobId} completed but its queue message was not deleted`, error)
+      return
+    }
     const latest = await getDatasetExportJob(jobId)
     if (s3Key) await deleteFromS3(s3Key)
     if (latest?.cancelRequested || latest?.status === 'canceled' || controller.signal.aborted) {

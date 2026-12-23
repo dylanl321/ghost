@@ -14,8 +14,10 @@ export default defineNitroPlugin((nitroApp) => {
     while (!stopping) {
       try {
         const messages = await receiveDatasetExportJobs(controller.signal)
-        // Tracked so shutdown waits for in-flight exports (with the scheduler's jobs)
-        await Promise.all(messages.map(async (message) => {
+        // Tracked so shutdown waits for in-flight exports (with the scheduler's jobs).
+        // allSettled: with Promise.all one failed export resumed polling while
+        // the other was still running, so the worker could exceed its batch.
+        const results = await Promise.allSettled(messages.map(async (message) => {
           markJobRunning('dataset-export')
           try {
             await processDatasetExportMessage(message)
@@ -23,6 +25,9 @@ export default defineNitroPlugin((nitroApp) => {
             markJobComplete('dataset-export')
           }
         }))
+        for (const result of results) {
+          if (result.status === 'rejected') logger.warn('[Dataset Export Worker] Export message failed; it will be retried after its visibility timeout', result.reason)
+        }
       } catch (error: any) {
         if (!stopping && error.name !== 'AbortError') {
           logger.warn('[Dataset Export Worker] Receive or process failed, retrying shortly', error)
