@@ -180,7 +180,7 @@
               <!-- Site Map Background -->
               <svg class="absolute inset-0 w-full h-full" viewBox="0 0 800 500" preserveAspectRatio="xMidYMid meet">
                 <!-- Page Nodes -->
-                <g v-for="(node, idx) in siteMapNodes" :key="node.id">
+                <g v-for="node in siteMapNodes" :key="node.id">
                   <circle
                     :cx="node.x"
                     :cy="node.y"
@@ -413,7 +413,7 @@ const flowData = computed<FlowData>(() => {
   })
 
   // Convert to links array
-  let links = Array.from(transitions.entries()).map(([key, value]) => {
+  const links = Array.from(transitions.entries()).map(([key, value]) => {
     const parts = key.split('|||')
     const source = parts[0] || ''
     const target = parts[1] || ''
@@ -889,15 +889,6 @@ function getPageIcon(path: string): string {
   if (path.includes('/reports')) return 'i-heroicons-document-chart-bar'
   if (path.includes('/support')) return 'i-heroicons-question-mark-circle'
   return 'i-heroicons-document'
-}
-
-function getPageName(path: string): string {
-  if (path === '/') return 'Dashboard'
-  const simplified = simplifyPath(path)
-  if (simplified !== path) return simplified
-
-  const parts = path.split('/').filter(Boolean)
-  return parts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' → ')
 }
 
 function getDetailedPageName(path: string): string {

@@ -42,13 +42,15 @@ const scheduleText = computed(() => {
     case 'daily':
       return `Every day at ${formatTime(time)} ${tzAbbr}`
 
-    case 'weekly':
+    case 'weekly': {
       const day = dayOfWeek !== undefined ? dayOfWeekNames[dayOfWeek] : 'Unknown'
       return `Every ${day} at ${formatTime(time)} ${tzAbbr}`
+    }
 
-    case 'monthly':
+    case 'monthly': {
       const dom = dayOfMonth || 1
       return `Monthly on the ${ordinal(dom)} at ${formatTime(time)} ${tzAbbr}`
+    }
 
     case 'quarterly':
       return `Quarterly at ${formatTime(time)} ${tzAbbr}`

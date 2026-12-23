@@ -231,8 +231,7 @@ export function useD3TreeChart() {
       // Use curved lines for tree layout
       return d3.linkVertical<any, any>()
         .x((d: any) => d.x)
-        .y((d: any) => d.y)
-        ({ source: { x: source.x, y: source.y }, target: { x: target.x, y: target.y } })
+        .y((d: any) => d.y)({ source: { x: source.x, y: source.y }, target: { x: target.x, y: target.y } })
     }
   }
 
@@ -419,7 +418,7 @@ export function useD3TreeChart() {
           centerOnNode(d)
         }
       })
-      .on("mouseenter", function(this: any, event: any, d: any) {
+      .on("mouseenter", function(this: any, _event: any, _d: any) {
         d3.select(this)
           .transition()
           .duration(100)
@@ -565,7 +564,7 @@ export function useD3TreeChart() {
   }
 
   function formatNumber(num: number) {
-    return new Intl.NumberFormat('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(num || 0)
+    return new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(num || 0)
   }
 
   function calculateTotals(node: TreeNode) {

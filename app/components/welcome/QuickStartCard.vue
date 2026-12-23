@@ -108,7 +108,7 @@ import type { DisplayStyle } from '#shared/types/dashboard-layout'
 
 const logger = createLogger('QuickStartCard')
 
-const props = withDefaults(defineProps<{
+withDefaults(defineProps<{
   displayStyle?: DisplayStyle
 }>(), { displayStyle: 'full' })
 

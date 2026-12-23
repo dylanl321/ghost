@@ -408,7 +408,6 @@ export default defineEventHandler(handleAsync(async (event) => {
 
   const config = getAWSConfig()
   const uptime = process.uptime()
-  const memUsage = process.memoryUsage()
   const totalMem = os.totalmem()
   const freeMem = os.freemem()
   const usedMem = totalMem - freeMem

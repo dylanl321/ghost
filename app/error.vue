@@ -151,13 +151,13 @@ function endGame() {
       localStorage.getItem("ghost-catcher-high-score") || "0",
       10
     );
-  } catch {}
+  } catch { /* storage unavailable */ }
 
   if (score > highScore) {
     highScore = score;
     try {
       localStorage.setItem("ghost-catcher-high-score", String(score));
-    } catch {}
+    } catch { /* storage unavailable */ }
   }
 
   emit('easter_egg.ghost_catcher', { action: 'ended', score });

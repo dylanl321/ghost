@@ -594,7 +594,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, watch, nextTick, onUnmounted } from 'vue'
+import { ref, computed, onMounted, watch, onUnmounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useForecastData } from '~/composables/useForecastData'
 import { chartAnimationDefaults } from '~/utils/chartAnimationDefaults'
@@ -605,7 +605,6 @@ const logger = createLogger('ForecastDataTable')
 const { 
   forecastData, 
   isLoading, 
-  error, 
   fetchForecastData
 } = useForecastData()
 
@@ -1311,12 +1310,6 @@ const handleMouseUp = (e: MouseEvent) => {
     
     e.preventDefault()
     e.stopPropagation()
-  }
-}
-
-const handleMouseLeave = (e: MouseEvent) => {
-  if (isDragging.value) {
-    handleMouseUp(e)
   }
 }
 

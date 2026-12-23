@@ -240,7 +240,7 @@ export function usePolicyExport() {
   /**
    * Format analysis data as CSV
    */
-  const formatAsCSV = (data: any, accountName: string, environment: string): string => {
+  const formatAsCSV = (data: any, _accountName: string, _environment: string): string => {
     const lines: string[] = []
 
     // Header
@@ -275,7 +275,7 @@ export function usePolicyExport() {
       await navigator.clipboard.writeText(text)
     } catch (error) {
       logger.error('Failed to copy to clipboard:', error)
-      throw new Error('Failed to copy to clipboard')
+      throw new Error('Failed to copy to clipboard', { cause: error })
     }
   }
 

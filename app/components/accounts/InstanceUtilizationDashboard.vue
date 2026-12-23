@@ -703,7 +703,6 @@ const {
   staleData,
   utilizationMap,
   triggerAnalysis,
-  retryMissing,
   init
 } = useUtilizationAnalysis(accountIdRef, environment, expectedCount)
 
@@ -867,9 +866,6 @@ const filteredInstances = computed(() => {
   return result
 })
 
-// Keep backward compatibility alias
-const displayInstances = filteredInstances
-
 const paginationStart = computed(() => (currentPage.value - 1) * pageSize)
 
 const paginatedInstances = computed(() => {
@@ -894,11 +890,6 @@ const tableColumns = [
   { key: 'monthlyCost', label: 'Monthly Cost', sortable: true },
   { key: 'expand', label: '' }
 ]
-
-function onSort(sort: { column: string; direction: 'asc' | 'desc' }) {
-  sortColumn.value = sort.column
-  sortDirection.value = sort.direction
-}
 
 function handleSort(column: string) {
   if (sortColumn.value === column) {

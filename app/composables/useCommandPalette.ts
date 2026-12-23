@@ -99,7 +99,7 @@ export function useCommandPalette() {
   function addRecentCommand(commandId: string) {
     const updated = [commandId, ...recentCommands.value.filter(id => id !== commandId)].slice(0, MAX_RECENT)
     recentCommands.value = updated
-    if (process.client) {
+    if (import.meta.client) {
       try {
         localStorage.setItem(RECENT_STORAGE_KEY, JSON.stringify(updated))
       } catch (e) {

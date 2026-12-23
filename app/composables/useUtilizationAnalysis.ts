@@ -98,7 +98,6 @@ export function useUtilizationAnalysis(accountId: Ref<string>, environment: Ref<
    * Runs up to maxPasses to catch stragglers from throttled batches.
    */
   async function retryMissing(maxPasses: number = 2) {
-    let totalFilled = 0
 
     for (let pass = 1; pass <= maxPasses; pass++) {
       const missing = countMissingMetrics()
@@ -115,7 +114,6 @@ export function useUtilizationAnalysis(accountId: Ref<string>, environment: Ref<
           data.value = json.data
           const nowMissing = countMissingMetrics()
           const filled = previousMissing - nowMissing
-          totalFilled += filled
 
           if (filled === 0) break // No progress, stop retrying
 

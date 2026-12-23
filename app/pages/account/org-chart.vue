@@ -609,8 +609,6 @@ const logger = createLogger('OrgChart')
 const {
   accounts,
   costs,
-  accountDetails,
-  linesOfBusiness,
   isLoading,
   isLoadingDetails,
   error,
@@ -639,7 +637,6 @@ const filters = ref({
   departmentFilter: [] as string[]
 })
 const viewport = ref({ scale: 1 })
-const layoutMode = ref('tree')
 const viewMode = ref('overview')
 const allNodes = ref<TreeNode[]>([])
 const filteredNodes = ref<TreeNode[]>([])
@@ -1039,16 +1036,6 @@ const toggleBudgetFilter = (type: 'over' | 'under' | 'none') => {
   }
 }
 
-const toggleLayoutMode = () => {
-  const modes = ['tree', 'cluster', 'pack', 'force']
-  const currentIndex = modes.indexOf(layoutMode.value)
-  layoutMode.value = modes[(currentIndex + 1) % modes.length] || 'tree'
-  
-  if (treeData.value) {
-    drawChart(treeData.value)
-  }
-}
-
 const clearAllFilters = () => {
   filters.value = {
     searchTerm: '',
@@ -1084,7 +1071,6 @@ const focusOnParent = () => {
   // Get parent node data and focus on it
   const parentData = currentNode.parent.data
   selectedNode.value = parentData
-  selectedNodeId.value = parentData.id
   d3SelectedNodeId.value = parentData.id
   
   // Use the centerOnNode function from the D3 chart
@@ -1198,9 +1184,6 @@ const applyFiltersAndRedraw = () => {
       getNodePath(node.id).forEach(pathNode => ancestorNodeIds.add(pathNode.id))
     }
   })
-  
-  // Second pass: include ancestor nodes for context but mark them differently
-  const combinedNodeIds = new Set([...matchingNodeIds, ...ancestorNodeIds])
   
   // Update filtered nodes - only include directly matching nodes
   filteredNodes.value = allNodes.value.filter(node => matchingNodeIds.has(node.id))
@@ -1410,7 +1393,7 @@ watch(viewMode, (mode) => {
         }
       }
       break
-    case 'minimap':
+    case 'minimap': {
       // Zoom out to see everything
       const transform = d3.zoomIdentity
         .translate(400, 400)
@@ -1419,6 +1402,7 @@ watch(viewMode, (mode) => {
         .duration(750)
         .call((svg.node() as any).__zoom?.transform || (() => {}), transform)
       break
+    }
   }
 })
 

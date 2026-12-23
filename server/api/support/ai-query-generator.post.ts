@@ -245,7 +245,7 @@ IMPORTANT: Return ONLY the JSON object, no additional text or markdown.`
       }
     }
 
-    throw new Error('Failed to parse AI response into valid query')
+    throw new Error('Failed to parse AI response into valid query', { cause: parseError })
   }
 }
 

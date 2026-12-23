@@ -132,8 +132,8 @@
     </div>
   </DocsLayout>
   
-  <!-- Loading State -->
   <div v-else class="flex items-center justify-center min-h-screen">
+    <!-- Loading State -->
     <UIcon name="i-heroicons-arrow-path" class="w-8 h-8 animate-spin text-gray-400" />
   </div>
 </template>

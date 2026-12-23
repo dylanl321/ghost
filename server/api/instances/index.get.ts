@@ -211,7 +211,7 @@ export default defineEventHandler(handleAsync(async (event) => {
           } else {
             resolveErrors.push(`Account found for identifier ${identifier} but missing ${environment} account ID`)
           }
-        } catch (error) {
+        } catch {
           resolveErrors.push(`No account found for identifier: ${identifier}`)
         }
       }

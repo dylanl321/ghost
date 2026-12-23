@@ -81,7 +81,7 @@ function isDistributionGroup(displayName: string): boolean {
  * Parse a distribution group
  */
 function parseDistributionGroup(group: EntraGroup): DistributionGroup {
-  const { purpose, owners } = parseGroupDescription(group.description)
+  const { owners } = parseGroupDescription(group.description)
   const accountName = group.displayName.replace(entraConfig.search.distributionSuffix, '')
   
   return {

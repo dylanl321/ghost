@@ -26,12 +26,12 @@ export function useCostTour() {
 
   function markTourSeenLocally(): void {
     if (!import.meta.client) return
-    try { localStorage.setItem(COST_TOUR_SEEN_KEY, 'true') } catch {}
+    try { localStorage.setItem(COST_TOUR_SEEN_KEY, 'true') } catch { /* storage unavailable */ }
   }
 
   function clearTourSeenLocally(): void {
     if (!import.meta.client) return
-    try { localStorage.removeItem(COST_TOUR_SEEN_KEY) } catch {}
+    try { localStorage.removeItem(COST_TOUR_SEEN_KEY) } catch { /* storage unavailable */ }
   }
 
   function checkTourElements(): boolean {

@@ -6,9 +6,6 @@
  * using a giant if/else chain.
  */
 
-export type { ChartBuilderContext, ChartBuilderFn } from './types'
-export { calculateLinearRegression } from './types'
-
 // ---- id-specific builders ------------------------------------------------
 import { buildBudgetUtilizationOptions } from './budget-utilization'
 import { buildLobTrendComparisonOptions } from './lob-trend-comparison'
@@ -49,6 +46,9 @@ import { buildDonutOptions } from './donut'
 import { buildTreemapOptions } from './treemap'
 
 import type { ChartBuilderFn } from './types'
+
+export type { ChartBuilderContext, ChartBuilderFn } from './types'
+export { calculateLinearRegression } from './types'
 
 // ---------------------------------------------------------------------------
 // Registry maps

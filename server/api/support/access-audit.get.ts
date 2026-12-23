@@ -10,8 +10,9 @@ import { lookupAccountUnified } from '../../utils/accounts-consolidated'
 import { logger } from '../../utils/logger'
 import { registerEndpoint } from '../../plugins/swagger'
 import type { AWSEnvironmentType } from '../../types'
-import type { CloudTrailClient, Event } from '@aws-sdk/client-cloudtrail'
 import {
+  type CloudTrailClient,
+  type Event,
   LookupEventsCommand,
   type LookupAttribute
 } from '@aws-sdk/client-cloudtrail'

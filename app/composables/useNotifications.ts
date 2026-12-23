@@ -6,14 +6,12 @@
  * Fetches full notification list on-demand when the panel opens.
  */
 
-import type {
-  UserNotification,
-  NotificationCategory,
-  NotificationStatus,
-  NotificationListResponse
+import {
+  FILTER_GROUP_CATEGORIES,
+  type UserNotification,
+  type NotificationListResponse,
+  type NotificationFilterGroup
 } from '#shared/types/notifications'
-import { FILTER_GROUP_CATEGORIES } from '#shared/types/notifications'
-import type { NotificationFilterGroup } from '#shared/types/notifications'
 
 const logger = createLogger('Notifications')
 

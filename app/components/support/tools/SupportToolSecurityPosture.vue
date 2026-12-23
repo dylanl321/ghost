@@ -123,7 +123,7 @@
 <script setup lang="ts">
 const toast = useToast()
 const supportContext = useSupportContext()
-const emit = defineEmits<{ navigateTool: [toolId: string, params: Record<string, string>] }>()
+defineEmits<{ navigateTool: [toolId: string, params: Record<string, string>] }>()
 
 const loading = ref(false)
 const data = ref<any>(null)

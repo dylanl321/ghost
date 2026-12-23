@@ -2,7 +2,7 @@ import { computed, type ComputedRef } from 'vue'
 import type { NormalizedDataset } from '~/types/costs'
 import type { TableColumn } from '~/components/shared/DataTable.vue'
 import type { DataMode } from '#shared/types/scheduled-reports'
-import { getAccountsFromAnalysis, unwrapCostData } from '~/utils/cost-data-unwrap'
+import { unwrapCostData } from '~/utils/cost-data-unwrap'
 
 const logger = createLogger('TableRegistry')
 
@@ -1017,7 +1017,7 @@ const serviceBreakdownTable: TableDefinition = {
       default: true
     }
   ],
-  extractor: (dataset: NormalizedDataset, dataMode: DataMode = 'billable', accountsList?: AccountMetadata[], selectedAccounts?: string[]) => {
+  extractor: (dataset: NormalizedDataset, dataMode: DataMode = 'billable', _accountsList?: AccountMetadata[], _selectedAccounts?: string[]) => {
     // Extract service data from dataset.services
     const servicesResponse = dataset.services as any
 

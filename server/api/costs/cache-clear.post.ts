@@ -6,8 +6,8 @@
  * to ensure they see immediate updated data.
  */
 
-import { defineEventHandler, getQuery, readBody } from 'h3'
-import { sendSuccess, errors, handleAsync } from '../../utils/api-response'
+import { defineEventHandler, readBody } from 'h3'
+import { sendSuccess, handleAsync } from '../../utils/api-response'
 import { registerEndpoint } from '../../plugins/swagger'
 import { requireScope } from '../../middleware/entra-auth'
 import { costCache, organizationCache, CacheTags } from '../../utils/cache-manager'
@@ -73,7 +73,7 @@ export default defineEventHandler(handleAsync(async (event) => {
     if (body?.tags && Array.isArray(body.tags)) {
       tags = body.tags
     }
-  } catch (error) {
+  } catch {
     // If body parsing fails, use default tags
     logger.warn('Failed to parse cache-clear request body, using default tags')
   }

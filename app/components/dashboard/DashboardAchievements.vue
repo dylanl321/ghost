@@ -97,7 +97,6 @@ const {
   earnedCount,
   totalCount,
   earnedBadges,
-  initialized,
   getBadgeAwardedAt,
   getBadgeProgress
 } = useAchievements()

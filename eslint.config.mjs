@@ -6,7 +6,7 @@ import withNuxt from './.nuxt/eslint.config.mjs'
 export default withNuxt(
   {
     rules: {
-      eqeqeq: ['error', 'always'], // If '==' is intended, use a "// eslint-disable-line eqeqeq" comment to disable the red underline
+      eqeqeq: ['error', 'always', { null: 'ignore' }], // `x == null` is allowed as the null-or-undefined check; anything else needs ===
       'object-curly-spacing': ['error', 'always'],
       '@typescript-eslint/no-unsafe-function-type': 'off',
       '@typescript-eslint/no-explicit-any': 'off',

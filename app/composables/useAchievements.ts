@@ -10,7 +10,7 @@
 
 import { BADGE_DEFINITIONS } from '~/config/badgeDefinitions'
 import { CONDITION_CHECKERS } from '~/config/achievementConditions'
-import type { BadgeDefinition, SavedProgress, SyncProgressRequest } from '#shared/types/achievements'
+import type { BadgeDefinition, SavedProgress } from '#shared/types/achievements'
 
 const logger = createLogger('Achievements')
 

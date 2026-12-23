@@ -45,9 +45,6 @@ import { getCollaborationRuntime, type CollaborationRuntime } from './api-runtim
 import { readCollaborationBody } from './request-body'
 import { sanitizeArtifactFilename } from './keys'
 
-/** The header the trusted Registry transport uses to carry the Gateway_ID. */
-const GATEWAY_ID_HEADER = 'x-kirocrew-gateway-id'
-
 /** A required router param, or a non-disclosing not-found when absent. */
 function requireParam(params: Record<string, string | undefined>, name: string): string {
   const value = params[name]

@@ -3,8 +3,7 @@
  * Get all members of a specific Entra ID group
  */
 
-import { defineEventHandler, getRouterParam, getQuery } from 'h3'
-import { createError } from 'h3'
+import { defineEventHandler, getRouterParam, getQuery, createError } from 'h3'
 import { getGroupMembers } from '../../../../utils/entra/graph-client'
 import { validateEntraConfig } from '../../../../utils/entra/config'
 import { registerEndpoint } from '../../../../plugins/swagger'

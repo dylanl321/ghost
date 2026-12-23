@@ -252,7 +252,6 @@ const {
   markAsRead,
   markAllAsRead,
   removeNotification,
-  openPanel,
   closePanel,
   togglePanel,
   loadMore,

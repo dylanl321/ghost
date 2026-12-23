@@ -296,7 +296,7 @@ Generate 3-5 relevant query completions.`
         aiSuggestions = Array.isArray(parsed)
           ? parsed.filter((s: any): s is QuerySuggestion => s && typeof s.suggestion === 'string' && typeof s.confidence === 'number')
           : []
-      } catch (parseError) {
+      } catch {
         logger.warn('[Query Suggestions] Failed to parse AI response')
       }
 

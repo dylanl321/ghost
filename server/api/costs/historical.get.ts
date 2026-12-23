@@ -415,8 +415,8 @@ export default defineEventHandler(handleAsync(async (event) => {
         // Proforma mode: fetch both billable and proforma data
         logger.info('Fetching proforma historical data...')
 
-        let billableResultsByTime: any[] = []
-        let proformaResultsByTime: any[] = []
+        let billableResultsByTime: any[]
+        let proformaResultsByTime: any[]
 
         // For last24months, we need to make two separate calls due to AWS 365-day limit
         if (period === 'last24months') {
@@ -476,7 +476,7 @@ export default defineEventHandler(handleAsync(async (event) => {
         // Billable mode: fetch only billable data
         logger.info('Fetching billable historical data...')
 
-        let allResultsByTime: any[] = []
+        let allResultsByTime: any[]
 
         // For last24months, we need to make two separate calls due to AWS 365-day limit
         if (period === 'last24months') {

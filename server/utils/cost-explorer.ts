@@ -668,7 +668,7 @@ export function calculateCostTrends(resultsByTime: any[]) {
  * Enhance cost data with account information and better formatting
  * @param groupByDimension - The dimension used for grouping (LINKED_ACCOUNT, SERVICE, REGION)
  */
-export async function enhanceCostData(costData: any, includeDecommissioned: boolean = false, groupByDimension: string = 'LINKED_ACCOUNT') {
+export async function enhanceCostData(costData: any, _includeDecommissioned: boolean = false, groupByDimension: string = 'LINKED_ACCOUNT') {
   const { getAllAccountsUnified } = await import('./accounts-consolidated')
 
   // Debug: Check if per-period Totals are present
@@ -717,7 +717,6 @@ export async function enhanceCostData(costData: any, includeDecommissioned: bool
 
   // Track unmatched accounts (accounts in cost data but not in DynamoDB/Organizations)
   let unmatchedCost = 0
-  let unmatchedUsage = 0
   const unmatchedAccounts: string[] = []
 
   // Track decommissioned accounts that still have costs (potential issue)
@@ -748,7 +747,7 @@ export async function enhanceCostData(costData: any, includeDecommissioned: bool
   
   // Build enhanced summary based on grouping dimension
   for (const [itemKey, totals] of accountTotals.entries()) {
-    let itemData: any = {}
+    let itemData: any
 
     if (groupByDimension === 'LINKED_ACCOUNT') {
       const account = accountMap.get(itemKey)
@@ -758,7 +757,6 @@ export async function enhanceCostData(costData: any, includeDecommissioned: bool
       // the service and region views.
       if (!account) {
         unmatchedCost += totals.cost
-        unmatchedUsage += totals.usage
         if (!unmatchedAccounts.includes(itemKey)) {
           unmatchedAccounts.push(itemKey)
         }
@@ -839,7 +837,7 @@ export async function enhanceCostData(costData: any, includeDecommissioned: bool
 
   // Calculate overall summary
   // IMPORTANT: Use per-period Totals (not sum of Groups) to include unallocated costs like support, tax, etc.
-  let totalCost = 0
+  let totalCost: number
   if (costData.resultsByTime && costData.resultsByTime.length > 0) {
     // Sum per-period Totals (includes unallocated costs)
     totalCost = costData.resultsByTime.reduce((sum: number, result: any) => {
@@ -853,8 +851,6 @@ export async function enhanceCostData(costData: any, includeDecommissioned: bool
     logger.warn(`[enhanceCostData] Falling back to Groups sum: $${totalCost.toFixed(2)} - per-period Totals not available`)
   }
 
-  const totalAccounts = accountTotals.size
-  const averageCostPerAccount = totalAccounts > 0 ? totalCost / totalAccounts : 0
   
   // Time period analysis
   const timePeriods = costData.resultsByTime?.map((result: any) => ({

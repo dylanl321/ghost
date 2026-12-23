@@ -21,7 +21,7 @@ test('API key creation assumes the configured table account before writing', asy
   clearClientCache()
   t.after(() => {
     for (const [key, value] of previous) {
-      if (value === undefined) delete process.env[key]
+      if (value === undefined) Reflect.deleteProperty(process.env, key)
       else process.env[key] = value
     }
     clearClientCache()

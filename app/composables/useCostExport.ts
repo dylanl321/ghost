@@ -8,7 +8,6 @@ import type { NormalizedDataset } from '~/types/costs'
 import type {
   DataExportConfig,
   SheetConfig,
-  ColumnConfig,
   ExportFormat,
   ExportMetadata
 } from '#shared/types/export'

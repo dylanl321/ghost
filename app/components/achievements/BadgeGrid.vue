@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { BadgeDefinition } from '#shared/types/achievements'
 
 const {
   badges,

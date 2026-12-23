@@ -50,22 +50,6 @@ function getConsoleBaseUrl(isGovCloud: boolean): string {
 }
 
 /**
- * Get central auditing account ID and role for the environment
- */
-function getCentralAuditingAccount(isGovCloud: boolean): { accountId: string, roleName: string } {
-  if (isGovCloud) {
-    return {
-      accountId: '705066229423',
-      roleName: 'GDSSO_CustomerSupport'
-    }
-  }
-  return {
-    accountId: '887522691420',
-    roleName: 'GDSSO_VPC_Support'
-  }
-}
-
-/**
  * Get default region for the environment
  */
 function getDefaultRegion(isGovCloud: boolean): string {

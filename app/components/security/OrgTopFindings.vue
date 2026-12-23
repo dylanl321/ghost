@@ -38,7 +38,7 @@
 <script setup lang="ts">
 import type { SecurityFindingSummary } from '#shared/types/security-dashboard'
 
-const props = defineProps<{
+defineProps<{
   findings: SecurityFindingSummary[]
 }>()
 

@@ -6,10 +6,8 @@
 
 import {
   DescribeInstancePatchStatesCommand,
-  DescribePatchGroupStateCommand,
   DescribeInstancePatchesCommand,
-  DescribeInstanceInformationCommand,
-  type SSMClient
+  DescribeInstanceInformationCommand
 } from '@aws-sdk/client-ssm'
 import { getSSMClient } from '../lib/aws-client-factory'
 import { logger } from './logger'

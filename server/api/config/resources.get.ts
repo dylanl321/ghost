@@ -14,7 +14,7 @@
  */
 
 import { defineEventHandler, getQuery } from 'h3'
-import { sendSuccess, sendApiError, errors, handleAsync } from '../../utils/api-response'
+import { sendSuccess, errors, handleAsync } from '../../utils/api-response'
 import { registerEndpoint } from '../../plugins/swagger'
 import { filterAccounts } from '../../utils/account-filters'
 import {
@@ -26,7 +26,7 @@ import {
 } from '../../utils/config-request'
 import { getAggregatorName } from '../../utils/config-service'
 import { invokeBedrock, type BedrockModel } from '../../utils/bedrock-client'
-import { extractInstanceName, batchEnrichInstances } from '../../utils/instance-enrichment'
+import { extractInstanceName } from '../../utils/instance-enrichment'
 import {
   listAggregateResources,
   batchGetResourceConfigs,
@@ -37,7 +37,6 @@ import {
 } from '../../utils/config-service'
 import {
   getBatchOptimizationRecommendations,
-  generateOptimizationSummaryText,
   type ResourceType as OptimizerResourceType
 } from '../../utils/compute-optimizer'
 import type { AWSEnvironmentType } from '../../types'
@@ -640,7 +639,6 @@ export default defineEventHandler(handleAsync(async (event) => {
     
     // Handle response based on detail level
     let resourceDetails: any[] = []
-    let failed: any[] = []
     
     if (responseDetail === 'simple') {
       // Simple: Return identifiers with enriched instance names for EC2 instances
@@ -705,8 +703,6 @@ export default defineEventHandler(handleAsync(async (event) => {
         environment,
         targetRegion
       )
-      
-      failed = batchResult.failed
       
       if (responseDetail === 'partial') {
         // Partial: Return basic info without full configuration

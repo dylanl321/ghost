@@ -176,7 +176,7 @@ export default defineEventHandler(handleAsync(async (event) => {
 
     // Each comparison is ascending; order=desc reverses it.
     attributeList.sort((a, b) => {
-      let comparison = 0
+      let comparison: number
 
       switch (sortBy) {
         case 'coverage':

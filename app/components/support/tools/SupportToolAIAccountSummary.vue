@@ -173,7 +173,7 @@
 const toast = useToast()
 const supportContext = useSupportContext()
 
-const emit = defineEmits<{ navigateTool: [toolId: string, params: Record<string, string>] }>()
+defineEmits<{ navigateTool: [toolId: string, params: Record<string, string>] }>()
 
 const categoryOptions = [
   { value: 'security', label: 'Security', icon: 'i-heroicons-shield-check' },

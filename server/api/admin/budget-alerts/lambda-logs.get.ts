@@ -6,7 +6,6 @@
 
 import {
   getBudgetAlertLogs,
-  getBudgetAlertLogStreams,
   formatBudgetAlertLogEvent,
   getBudgetAlertLogConfig,
   type BudgetAlertLogQuery,

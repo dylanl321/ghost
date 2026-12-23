@@ -803,20 +803,6 @@ watch(selectedAccounts, () => {
 // Initial fetch
 onMounted(() => fetchAlertsSummary())
 
-// Detect if we're in the early days of a new month
-const isEarlyInMonth = computed(() => {
-  const today = new Date()
-  const dayOfMonth = today.getUTCDate()
-  // Consider days 1-5 as early in the month
-  return dayOfMonth <= 5 && selectedTimeframe.value === 'thisMonth'
-})
-
-// Detect if we're on the first day (special case: showing previous month's data)
-const isFirstDayOfMonth = computed(() => {
-  const today = new Date()
-  return today.getUTCDate() === 1 && selectedTimeframe.value === 'thisMonth'
-})
-
 // Helper to switch to last month view
 const switchToLastMonth = () => {
   selectedTimeframe.value = 'lastMonth'

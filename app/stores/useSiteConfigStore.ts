@@ -180,6 +180,6 @@ export const useSiteConfigStore = defineStore('siteConfig', {
   persist: {
     key: 'ghost-site-config',
     pick: ['config.mcp', 'config.features.reportScheduler', 'config.features.adminNotifications', 'config.performance', 'config.ui', 'config.announcements', 'loaded', 'lastFetch'],
-    storage: process.client ? sessionStorage : undefined,
+    storage: import.meta.client ? sessionStorage : undefined,
   },
 });

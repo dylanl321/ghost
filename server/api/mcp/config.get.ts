@@ -1,6 +1,5 @@
 import { defineEventHandler } from 'h3'
 import { getMcpResourceUrl, getOAuthIssuer } from '../../mcp/config'
-import { GHOST_MCP_SCOPES } from '../../mcp/types'
 import { ghostEnvironmentContext } from '../../mcp/environment-context'
 
 export default defineEventHandler(() => {

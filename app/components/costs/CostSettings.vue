@@ -11,7 +11,7 @@
       />
     </UTooltip>
     
-    <template #content="{ close }">
+    <template #content>
       <div class="p-4 w-72 sm:w-80 max-w-[calc(100vw-2rem)]">
         <div class="flex items-center justify-between mb-4">
           <h3 class="text-sm font-semibold text-gray-200">Cost Settings</h3>

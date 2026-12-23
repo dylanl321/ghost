@@ -6,7 +6,6 @@
  */
 
 import { ref, computed } from 'vue'
-import type { FilterConfig } from '~/utils/advancedFilterConfig'
 
 // Filter state types
 export interface FilterState {
@@ -32,7 +31,7 @@ export function useAdvancedFilters() {
    * Clear a specific filter
    */
   function clearFilter(field: string) {
-    delete filterState.value[field]
+    Reflect.deleteProperty(filterState.value, field)
   }
 
   /**

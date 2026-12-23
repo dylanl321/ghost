@@ -8,7 +8,7 @@ const logger = createLogger('InitCheck')
 // and renders with empty state, while the client hydrates with persisted state.
 // This causes needsRefresh to always be true on initial load.
 
-export default defineNuxtPlugin((nuxtApp) => {
+export default defineNuxtPlugin((_nuxtApp) => {
   // Plugin disabled to prevent infinite reload loop
   // TODO: Implement proper SSR-compatible store initialization
   

@@ -4,7 +4,6 @@
  */
 
 import { listObjectsByPrefix } from '../../../utils/s3-storage'
-import { getReportDownloadUrl } from '../../../utils/s3-reports-storage'
 import { logger } from '../../../utils/logger'
 import { requireAdmin } from '../../../utils/user-roles'
 

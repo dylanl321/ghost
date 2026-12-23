@@ -356,7 +356,7 @@ async function fetchRepositoryData() {
     allPipelineRuns.value = filteredRuns
 
     // Calculate repository metrics
-    let totalRuns = filteredRuns.length
+    const totalRuns = filteredRuns.length
     let successfulRuns = 0
     let failedRuns = 0
     let totalDuration = 0

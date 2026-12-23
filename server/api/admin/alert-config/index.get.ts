@@ -24,7 +24,7 @@
 import { getAlertConfigOverview } from '../../../utils/budget-alert-config'
 import { logger } from '../../../utils/logger'
 
-export default defineEventHandler(async (event) => {
+export default defineEventHandler(async (_event) => {
   try {
     const config = await getAlertConfigOverview()
 

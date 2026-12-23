@@ -5,9 +5,9 @@ const logger = createLogger('Auth')
  * Use this middleware on pages that require authentication
  */
 
-export default defineNuxtRouteMiddleware(async (to, from) => {
+export default defineNuxtRouteMiddleware(async (to, _from) => {
   // Skip on server-side rendering
-  if (process.server) return
+  if (import.meta.server) return
 
   const { user, loggedIn, login } = useOidcAuth()
   const { isBypassEnabled } = useDevAuth()

@@ -8,7 +8,6 @@ import { getNotificationStats } from '../../../utils/notification-service'
 import { readSourceHeartbeat } from '../../../utils/source-heartbeat'
 import { logger } from '../../../utils/logger'
 import { NOTIFICATION_SOURCE_REGISTRY } from '#shared/types/notification-sources'
-import type { NotificationCategory } from '#shared/types/notifications'
 import type { SourceHealthStatus, SourceHealthInfo } from '#shared/types/notification-sources'
 
 export default defineEventHandler(async (event) => {
@@ -18,15 +17,6 @@ export default defineEventHandler(async (event) => {
     // Get 7-day stats and derive 24h from byDay
     const stats = await getNotificationStats(7)
     const today = new Date().toISOString().substring(0, 10) // YYYY-MM-DD
-
-    const volume24hByCategory: Partial<Record<NotificationCategory, number>> = {}
-    for (const day of stats.byDay) {
-      if (day.date === today) {
-        // The byDay data doesn't break down by category, so we use total stats
-        // For per-category 24h, we'd need a separate scan — use 7d proportions as approximation
-        break
-      }
-    }
 
     // Build per-category volume from 7-day stats
     const volume7dByCategory = stats.byCategory

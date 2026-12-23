@@ -298,7 +298,7 @@ async function handleSave() {
       // Apply pending resets
       for (const [key, value] of Object.entries(pendingResets.value)) {
         if (value === undefined) {
-          delete preferences[key]
+          Reflect.deleteProperty(preferences, key)
         } else {
           preferences[key] = value
         }

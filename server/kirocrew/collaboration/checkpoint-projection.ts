@@ -36,7 +36,6 @@ import type {
 } from './checkpoint-types'
 import type {
   CollaborationReadPort,
-  Page,
   PublishCheckpointCommand as ApiPublishCheckpointCommand
 } from './api-runtime'
 import type { InvestigationScope } from './keys'

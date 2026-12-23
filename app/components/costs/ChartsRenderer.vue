@@ -93,6 +93,8 @@ import {
     TitleComponent,
     VisualMapComponent
 } from 'echarts/components'
+// Chart builder registry – delegates to individual builder files in ~/utils/chart-options/
+import { chartBuilderById, chartBuilderByType, type ChartBuilderContext } from '~/utils/chart-options'
 
 // Register ECharts components
 echartsUse([
@@ -263,9 +265,6 @@ const optimizedCharts = computed(() => {
     
     return result
 })
-
-// Chart builder registry – delegates to individual builder files in ~/utils/chart-options/
-import { chartBuilderById, chartBuilderByType, type ChartBuilderContext } from '~/utils/chart-options'
 
 const logger = createLogger('ChartsRenderer')
 

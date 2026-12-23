@@ -70,7 +70,7 @@ The groups that matter for local development:
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Generates the Swagger route registry and starts Nuxt on `http://localhost:3000` (12 GB heap). |
-| `npm run check:lint` / `check:lint:fix` | ESLint over the repo using the Nuxt flat config. |
+| `npm run check:lint` / `check:lint:fix` | ESLint over the repo using the Nuxt flat config. It reports 0 errors; keep it that way (warnings are tolerated). Avoid `check:lint:fix` on whole folders, since it also rewrites hundreds of formatting warnings. |
 | `npm run check:types` | `nuxi typecheck` (vue-tsc). There are known pre-existing errors; do not add new ones. |
 | `npm run check:unused` / `check:deps` | ts-prune and depcheck reports. |
 | `npm run validate` / `validate:fix` | Repository conventions checker (`scripts/validate-codebase.ts`). |

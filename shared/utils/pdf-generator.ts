@@ -42,7 +42,7 @@ function generateFilename(base: string, format: string): string {
 /**
  * Format cell value based on column configuration
  */
-function formatCellValue(value: any, column?: any, formatting?: any): string {
+function formatCellValue(value: any, column?: any, _formatting?: any): string {
   if (value === null || value === undefined) return ''
 
   if (column?.format === 'currency') {
@@ -237,7 +237,6 @@ function createTitlePage(pdf: any, config: DataExportConfig): void {
 
   // Key metadata in a clean box
   if (config.metadata) {
-    const boxWidth = pageWidth - 80
     const boxLeft = 40
     let boxY = currentY
 
@@ -287,7 +286,6 @@ function createTitlePage(pdf: any, config: DataExportConfig): void {
       pdf.setFont(undefined, 'bold')
       pdf.text(String(config.metadata.scope), boxLeft + 60, boxY)
       pdf.setFont(undefined, 'normal')
-      boxY += 8
     }
   }
 
@@ -314,8 +312,6 @@ function createExecutiveSummary(pdf: any, config: DataExportConfig): void {
   pdf.text('Executive Summary', centerX, currentY, { align: 'center' })
   currentY += 15
 
-  // Extract key metrics from metadata
-  const metadata = config.metadata || {}
   const summarySheet = config.sheets.find(s => s.type === 'summary' || s.name.toLowerCase().includes('summary'))
 
   // Helper to format currency
@@ -375,7 +371,6 @@ function createExecutiveSummary(pdf: any, config: DataExportConfig): void {
       previousCost = summaryData.previousCost || summaryData.previous
       changePercent = summaryData.changePercent || summaryData.change
       budgetUtilization = summaryData.budgetUtilization || summaryData.utilization
-      totalBudget = summaryData.budget
     }
   }
 
@@ -569,7 +564,6 @@ async function createInsightsPage(
   // Extract data for analysis
   const summarySheet = config.sheets.find(s => s.type === 'summary' || s.name.toLowerCase().includes('summary'))
   const servicesSheet = config.sheets.find(s => s.name.toLowerCase().includes('service') || s.name.toLowerCase().includes('breakdown'))
-  const historicalSheet = config.sheets.find(s => s.name.toLowerCase().includes('historical'))
 
   // Try to get AI analysis first if enabled
   let aiAnalysis: string | null = null
@@ -625,21 +619,14 @@ async function createInsightsPage(
   if (summarySheet && Array.isArray(summarySheet.data) && summarySheet.data.length > 0) {
     const data = summarySheet.data[0]
     let totalCost = data.totalCost || data.cost || data.current || 0
-    let previousCost = data.previousCost || data.previous
-    let changePercent = data.changePercent || data.change
-    let budgetUtilization = data.budgetUtilization || data.utilization
+    const changePercent = data.changePercent || data.change
+    const budgetUtilization = data.budgetUtilization || data.utilization
 
     // If summary has multiple rows, calculate total
     if (summarySheet.data.length > 1) {
       totalCost = summarySheet.data.reduce((sum: number, row: any) =>
         sum + (row.cost || row.totalCost || 0), 0
       )
-
-      if (summarySheet.data[0]?.ytdTotal !== undefined) {
-        previousCost = summarySheet.data.reduce((sum: number, row: any) =>
-          sum + (row.ytdTotal || 0), 0
-        )
-      }
     }
 
     // Cost Increase Analysis
@@ -752,7 +739,7 @@ async function createInsightsPage(
 
   // Draw insights
   if (insights.length > 0) {
-    insights.forEach((insight, index) => {
+    insights.forEach((insight, _index) => {
       // Check if we need a new page
       if (currentY > pdf.internal.pageSize.height - 60) {
         pdf.addPage()
@@ -844,7 +831,7 @@ async function createInsightsPage(
 /**
  * Create terms and definitions page (at end of report)
  */
-function createTermsPage(pdf: any, config: DataExportConfig): void {
+function createTermsPage(pdf: any, _config: DataExportConfig): void {
   const pageWidth = pdf.internal.pageSize.width
   const margins = { left: 20, right: 20 }
   let currentY = 30
@@ -992,7 +979,7 @@ function createTableOfContents(pdf: any, config: DataExportConfig): void {
  */
 function sheetToPDFItems(
   sheet: SheetConfig,
-  config: DataExportConfig
+  _config: DataExportConfig
 ): Array<{
   data: any
   type: 'data' | 'text'
@@ -1165,7 +1152,6 @@ export async function createPDF(
 
         // Add section content
         if (item.type === 'data' && item.data) {
-          // @ts-ignore - jspdf-autotable types
           autoTable(pdf, {
             head: [item.data.headers],
             body: item.data.rows,
@@ -1190,7 +1176,6 @@ export async function createPDF(
             margin: { left: 10, right: 10 },  // Tight margins for maximum width
             tableWidth: 'auto'  // Auto-calculate to fit within page
           })
-          // @ts-ignore
           currentY = (pdf as any).lastAutoTable.finalY + 10
         } else if (item.type === 'text' && item.data) {
           pdf.setFontSize(10)

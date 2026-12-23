@@ -267,7 +267,7 @@ import { ref, computed, onMounted, watch } from 'vue'
 
 const logger = createLogger('BudgetAlertsOverviewPanel')
 
-const emit = defineEmits<{
+defineEmits<{
   (e: 'view-account', accountId: string): void
 }>()
 
@@ -350,19 +350,6 @@ const paginatedAccounts = computed(() => {
 function getCurrentMonth(): string {
   const now = new Date()
   return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
-}
-
-function getStatusColor(status: string): string {
-  switch (status) {
-    case 'critical':
-      return 'red'
-    case 'warning':
-      return 'yellow'
-    case 'healthy':
-      return 'green'
-    default:
-      return 'gray'
-  }
 }
 
 function getLevelColor(level: string): string {

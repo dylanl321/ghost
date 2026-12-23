@@ -6,7 +6,7 @@
  * querying global settings, alert levels, recipients, and other config.
  */
 
-import { queryItems, scanItems, putItem, getItem, deleteItem } from './dynamodb'
+import { scanItems, putItem, getItem, deleteItem } from './dynamodb'
 import { getTableConfig } from '../lib/dynamodb-config'
 import type {
   BudgetAlertConfigItem,

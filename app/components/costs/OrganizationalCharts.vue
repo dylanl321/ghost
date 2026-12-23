@@ -172,7 +172,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import VChart from 'vue-echarts'
-import { CHART_COLORS, CHART_THEME, getSeriesColor, getUtilizationColor } from '~/utils/chart-theme'
+import { CHART_COLORS, CHART_THEME, getUtilizationColor } from '~/utils/chart-theme'
 import { chartAnimationDefaults } from '~/utils/chartAnimationDefaults'
 import { useChartGroup } from '~/composables/useChartGroup'
 
@@ -200,7 +200,6 @@ const loading = ref(true)
 const error = ref<string | null>(null)
 const lobGroups = ref<any[]>([])
 const selectedLob = ref('')
-const timeframe = ref('last12months') // Changed to 12 months for long-term view
 const dataFetched = ref(false) // Track if data has been fetched
 const selectedLobBudgetData = ref<any>(null) // Budget data for selected LOB
 const lobFullNames = ref<Record<string, string>>({}) // Map of LOB code to full name
@@ -1046,7 +1045,7 @@ const selectedLobYoYChart = computed(() => {
 const selectedLobAccountsChart = computed(() => {
   if (!selectedLobData.value) return {}
   
-  const topAccounts = selectedLobData.value.accounts
+  const topAccounts = [...selectedLobData.value.accounts]
     .sort((a: any, b: any) => {
       const costA = a.totalCost || a.currentSpend || a.estimatedMonthlyCharge || 0
       const costB = b.totalCost || b.currentSpend || b.estimatedMonthlyCharge || 0

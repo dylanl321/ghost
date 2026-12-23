@@ -394,7 +394,7 @@ async function handleDownload(report: StoredReport) {
         color: 'green'
       })
     }
-  } catch (err) {
+  } catch {
     toast.add({
       title: 'Download Failed',
       description: error.value || 'Failed to generate download URL',

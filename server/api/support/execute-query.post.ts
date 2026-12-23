@@ -296,7 +296,7 @@ export default defineEventHandler(handleAsync(async (event) => {
   logger.info(`[Execute Query] Type: ${body.queryType}, Environment: ${environment}, Limit: ${limit}`)
 
   const executionStart = Date.now()
-  let records: Record<string, any>[] = []
+  let records: Record<string, any>[]
 
   try {
     switch (body.queryType) {

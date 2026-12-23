@@ -11,7 +11,7 @@
  */
 
 import { v4 as uuidv4 } from 'uuid'
-import { sendEmail, renderTemplate } from './email-service'
+import { sendEmail } from './email-service'
 import { getDynamoDBClient } from '../lib/aws-client-factory'
 import { getConfigValue } from './site-config'
 import { PutItemCommand, GetItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb'

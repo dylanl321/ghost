@@ -13,7 +13,7 @@
  */
 
 import { execSync } from 'child_process'
-import { readFileSync, existsSync } from 'fs'
+import { existsSync } from 'fs'
 
 const args = process.argv.slice(2)
 const shouldFix = args.includes('--fix')

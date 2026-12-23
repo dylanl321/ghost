@@ -93,7 +93,7 @@ async function getBedrockClient(): Promise<BedrockRuntimeClient> {
   })
 }
 
-async function generateUserFriendlyChangelog(commits: CommitInfo[], version: string): Promise<ChangelogSection[]> {
+async function generateUserFriendlyChangelog(commits: CommitInfo[], _version: string): Promise<ChangelogSection[]> {
   const client = await getBedrockClient()
 
   // Prepare commit data for AI
@@ -221,7 +221,7 @@ function formatChangelogEntry(version: string, sections: ChangelogSection[]): st
 function prependToChangelog(newEntry: string): void {
   const changelogPath = join(process.cwd(), 'CHANGELOG.md')
 
-  let existingContent = ''
+  let existingContent: string
   try {
     existingContent = readFileSync(changelogPath, 'utf-8')
   } catch {

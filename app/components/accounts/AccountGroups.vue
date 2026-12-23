@@ -442,7 +442,7 @@ watch([() => props.standardAccountId, () => props.govCloudAccountId], () => {
         <!-- Groups for this role -->
         <div class="space-y-2 ml-4">
           <div 
-            v-for="(group, groupIndex) in roleGroups" 
+            v-for="group in roleGroups" 
             :key="group.id"
             class="bg-gray-800/50 rounded-lg border border-gray-700 overflow-hidden hover:border-gray-600 transition-colors"
           >

@@ -103,7 +103,7 @@ function redirectToSessionExpired(): void {
   try {
     const { saveReturnUrl } = useAuthRedirect()
     saveReturnUrl()
-  } catch (e) {
+  } catch {
     // Fallback: save to sessionStorage directly
     sessionStorage.setItem('auth_return_url', window.location.href)
   }

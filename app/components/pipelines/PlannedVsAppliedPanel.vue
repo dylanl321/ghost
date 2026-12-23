@@ -174,14 +174,14 @@
             :items="stateAccordionItems"
             :ui="{ root: 'space-y-2', trigger: 'rounded-lg px-3 hover:bg-gray-100 dark:hover:bg-gray-800' }"
           >
-            <template #leading="{ item, open }">
+            <template #leading="{ open }">
                   <UIcon
                     name="i-heroicons-chevron-right"
                     class="w-5 h-5 transition-transform duration-200"
                     :class="[open && 'rotate-90']"
                   />
                 </template>
-            <template #default="{ item, open }">
+            <template #default="{ item }">
                 <div class="flex items-center gap-2 w-full">
                   <span class="font-medium text-white">{{ item.label }}</span>
                   <UBadge :color="item.badgeColor" variant="soft" size="sm">
@@ -189,7 +189,7 @@
                   </UBadge>
                 </div>
             </template>
-            <template #trailing="{ item, open }"><span /></template>
+            <template #trailing><span /></template>
 
             <template #content="{ item }">
               <div class="p-3 bg-gray-800/50 rounded-lg">

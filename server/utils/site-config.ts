@@ -190,18 +190,6 @@ async function getDynamoDBClientDirect(): Promise<DynamoDBClient | null> {
 }
 
 /**
- * Get the appropriate AWS environment and account ID for site config
- * Site config is stored in GovCloud deployment account (Account B - where ECS runs)
- * Uses role assumption from org account (Account A) to deployment account (Account B)
- */
-function getSiteConfigContext() {
-  return {
-    environment: 'govcloud' as const,
-    accountId: process.env.AWS_DEPLOYMENT_ACCOUNT_ID || '461760157232',
-  };
-}
-
-/**
  * Get a single configuration item by key
  */
 export async function getSiteConfig(key: string, useCache = true): Promise<SiteConfigItem | null> {
@@ -361,7 +349,7 @@ export async function updateSiteConfig(
     if (error instanceof SiteConfigError) throw error;
     // If table doesn't exist, provide helpful error message
     if ((error instanceof Error ? error.name : "Error") === 'ResourceNotFoundException') {
-      throw new Error(`Site config table '${TABLE_NAME}' not found. Please run 'npx tsx scripts/init-site-config.ts' to initialize the table.`);
+      throw new Error(`Site config table '${TABLE_NAME}' not found. Please run 'npx tsx scripts/init-site-config.ts' to initialize the table.`, { cause: error });
     }
 
     logger.error(`Error updating site config for key ${key}:`, error);

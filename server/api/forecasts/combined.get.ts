@@ -130,7 +130,6 @@ export default defineEventHandler(handleAsync(async (event) => {
   const year = parseInt(query.year as string) || new Date().getFullYear()
   const accountIdsParam = (query.accountIds as string) || ''
   const accountIds = accountIdsParam ? accountIdsParam.split(',').filter(id => id.trim()) : []
-  const includeHistorical = query.includeHistorical !== 'false'
   
   logger.info(`[Combined Forecasts API] Fetching combined data for year ${year}`, 
               accountIds.length > 0 ? `for ${accountIds.length} accounts` : 'for all accounts')

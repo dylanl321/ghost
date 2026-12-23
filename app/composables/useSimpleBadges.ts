@@ -1,4 +1,4 @@
-import { evaluateUserBadges, type BadgeContext, type BadgeDefinition } from '~/config/simpleBadgeConfig'
+import { evaluateUserBadges, type BadgeContext } from '~/config/simpleBadgeConfig'
 
 const logger = createLogger('SimpleBadges')
 

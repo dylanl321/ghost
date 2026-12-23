@@ -43,9 +43,6 @@ const legendItems = computed(() =>
   }))
 )
 
-const colorMode = useColorMode()
-const isDark = computed(() => colorMode.value === 'dark')
-
 const chartOptions = computed(() => {
   const data = SEVERITY_ORDER
     .map(name => ({ name, value: props.severityBreakdown[name] ?? 0 }))

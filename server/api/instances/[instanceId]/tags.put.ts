@@ -7,7 +7,7 @@
  */
 
 import { defineEventHandler, getRouterParam, readBody } from 'h3'
-import { sendSuccess, errors, handleAsync, parseQueryParams } from '../../../utils/api-response'
+import { sendSuccess, errors, handleAsync } from '../../../utils/api-response'
 import { registerEndpoint } from '../../../plugins/swagger'
 import { 
   MANAGEMENT_TAG_TEMPLATES,
@@ -200,7 +200,7 @@ export default defineEventHandler(handleAsync(async (event) => {
     
     // Find the instance to get current tags and account info
     let instanceResource
-    let foundInAccount = accountId
+    const foundInAccount = accountId
     
     if (accountId && !/^\d{12}$/.test(String(accountId))) {
       return errors.badRequest(event, 'accountId must be a 12-digit AWS account ID')
@@ -220,7 +220,7 @@ export default defineEventHandler(handleAsync(async (event) => {
           environment,
           aggregatorRegion
         )
-      } catch (error) {
+      } catch {
         return errors.notFound(event, `EC2 instance ${instanceId} in account ${accountId}`)
       }
     } else {
@@ -256,7 +256,7 @@ export default defineEventHandler(handleAsync(async (event) => {
         tagsToRemove = tagKeys
         break
         
-      case 'apply-template':
+      case 'apply-template': {
         if (!template) {
           return errors.badRequest(event, 'Template name is required for apply-template action')
         }
@@ -268,6 +268,7 @@ export default defineEventHandler(handleAsync(async (event) => {
         
         tagsToApply = templateTags
         break
+      }
         
       default:
         return errors.badRequest(event, `Unknown action: ${action}. Supported: add, update, remove, apply-template`)
@@ -299,7 +300,7 @@ export default defineEventHandler(handleAsync(async (event) => {
     
     // Remove specified tags
     for (const keyToRemove of tagsToRemove) {
-      delete newTags[keyToRemove]
+      Reflect.deleteProperty(newTags, keyToRemove)
     }
     
     logger.info(`[Tag Management] Current tags: ${Object.keys(currentTags).length}, New tags: ${Object.keys(newTags).length}`)

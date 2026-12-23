@@ -54,7 +54,7 @@ export default defineNitroPlugin((nitroApp) => {
         }
       }
 
-    } catch (error) {
+    } catch {
       // Silently fail - don't impact request
       // logger.error('Login tracking error:', error)
     }

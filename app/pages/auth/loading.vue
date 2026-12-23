@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from "vue";
-import { useRouter, useRoute } from "vue-router";
+import { useRoute } from "vue-router";
 
 const logger = createLogger('GHOST-AUTH')
 
@@ -8,7 +8,6 @@ definePageMeta({
   layout: "authentication",
 });
 
-const router = useRouter();
 const route = useRoute();
 const { user, loggedIn, logout } = useOidcAuth();
 const userGroupStore = useUserGroupStore();
@@ -200,10 +199,10 @@ onMounted(async () => {
 </style>
 
 <template>
-  <!-- Ensure full-screen display with fixed positioning -->
   <div
     class="fixed inset-0 z-50 flex items-center justify-center bg-gradient-to-br from-slate-900 via-slate-800 to-slate-900"
   >
+    <!-- Ensure full-screen display with fixed positioning -->
     <!-- Animated Background Pattern -->
     <div class="absolute inset-0 overflow-hidden opacity-10">
       <div class="absolute inset-0 grid-background"></div>

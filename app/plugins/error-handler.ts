@@ -9,7 +9,7 @@ export default defineNuxtPlugin((nuxtApp) => {
       const route = useRoute();
       const logMessage = `Error - ERROR:${error}, INFO:${info}, ROUTE:${route.fullPath}, STACK:${error.stack}`;
       logActivity(logMessage);
-    } catch (routeError) {
+    } catch {
       // Fallback if route is not available
       const logMessage = `Error - ERROR:${error}, INFO:${info}, ROUTE:unknown, STACK:${error.stack}`;
       logActivity(logMessage);

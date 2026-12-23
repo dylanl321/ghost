@@ -264,7 +264,6 @@ const loadUserAccess = async () => {
       }
       
       const isGovCloud = accountData?.awsGovCloudAccountID ? group.accountId! === accountData.awsGovCloudAccountID : false
-      const isCommercial = accountData?.awsStandardAccountID ? group.accountId! === accountData.awsStandardAccountID : true
       const isActive = !!accountData
       const hasMultiEnvironment = accountData?.awsGovCloudAccountID &&
                                   accountData.awsStandardAccountID &&
@@ -424,10 +423,6 @@ const handleAccountClick = (account: AccountAccess) => {
   navigateTo(`/account/${account.accountId}`)
 }
 
-const toggleRoleFilter = (role: string) => {
-  selectedRoleFilter.value = selectedRoleFilter.value === role ? '' : role
-}
-
 const clearFilters = () => {
   selectedRoleFilter.value = ''
   showInactiveAccounts.value = false
@@ -516,12 +511,6 @@ const navigateToGroupsPage = (accountId: string) => {
   navigateTo(`/account/${accountId}/groups`)
 }
 
-const navigateToGroup = (groupId: string) => {
-  if (groupId) {
-    navigateTo(`/account/user?group=${groupId}`)
-  }
-}
-
 const navigateToUser = (userPrincipalName: string) => {
   const username = convertToUsernameSlug(userPrincipalName)
   navigateTo(`/account/user/${username}`)
@@ -532,58 +521,6 @@ const getEmailLink = (email: string) => `mailto:${email}`
 
 const getTeamsLink = (email: string) => {
   return `msteams:/l/chat/0/0?users=${email}`
-}
-
-const getEnvironmentLabel = (environments: string[]) => {
-  if (environments.length === 2) {
-    return 'Multi-Environment Access'
-  } else if (environments.includes('govcloud')) {
-    return 'GovCloud Access'
-  } else {
-    return 'Commercial Access'
-  }
-}
-
-const getEnvironmentColor = (environments: string[]) => {
-  if (environments.length === 2) {
-    return 'purple'
-  } else if (environments.includes('govcloud')) {
-    return 'orange'
-  } else {
-    return 'blue'
-  }
-}
-
-const getMembershipLabel = (source: string) => {
-  switch (source) {
-    case 'direct':
-      return 'Direct Assignment'
-    case 'group':
-      return 'Group Membership'
-    case 'mixed':
-      return 'Direct + Group'
-    default:
-      return 'Unknown'
-  }
-}
-
-const getMembershipTooltip = (source: string) => {
-  switch (source) {
-    case 'direct': return 'User is directly assigned to account roles'
-    case 'group': return 'User has access through Azure AD group membership'
-    case 'mixed': return 'User has both direct assignments and group-based access'
-    default: return 'Unknown access source'
-  }
-}
-
-const getEnvironmentTooltip = (environments: string[]) => {
-  if (environments.length === 2) {
-    return 'User has access to both Commercial and GovCloud environments'
-  } else if (environments.includes('govcloud')) {
-    return 'User has access to GovCloud environment only'
-  } else {
-    return 'User has access to Commercial cloud environment only'
-  }
 }
 
 const getRoleTooltip = (role: string) => {
@@ -699,13 +636,11 @@ const handleExportAccess = () => {
       includeMetadata: true
     })
   } else {
-    exportEnhancedUserAccessToCSV([transformedData], accountInfo, {
-      format: exportOptions.value.format,
-      includeContactInfo: exportOptions.value.includeContactInfo,
-      includeGroupDetails: exportOptions.value.includeGroupDetails,
-      includeComplianceData: exportOptions.value.includeComplianceData,
-      filename: `user-access-${exportOptions.value.format}-${convertToUsernameSlug(props.userPrincipalName)}-${formatDateForFilename()}.${exportOptions.value.fileType}`
-    })
+    // exportEnhancedUserAccessToCSV reads `awsAccounts` and takes the filename as its second argument
+    exportEnhancedUserAccessToCSV(
+      { ...transformedData, awsAccounts: transformedData.accounts },
+      `user-access-${exportOptions.value.format}-${convertToUsernameSlug(props.userPrincipalName)}-${formatDateForFilename()}.${exportOptions.value.fileType}`
+    )
   }
 
   useToast().add({
@@ -1714,7 +1649,7 @@ defineExpose({
             
             <!-- Group Details -->
             <div v-else class="space-y-6 p-6">
-              <div v-for="(detail, index) in selectedGroupDetails" :key="`${detail.groupId}-${detail.role}`" 
+              <div v-for="detail in selectedGroupDetails" :key="`${detail.groupId}-${detail.role}`" 
                    class="border border-gray-700 rounded-lg overflow-hidden">
                 
                 <!-- Group Header -->

@@ -739,7 +739,7 @@ async function loadHistory() {
   historyError.value = null
   try {
     await fetchExecutionHistory(selectedReport.value.reportId)
-  } catch (err) {
+  } catch {
     historyError.value = error.value || 'Failed to load execution history'
   } finally {
     historyLoading.value = false

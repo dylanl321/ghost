@@ -5,7 +5,7 @@
  */
 
 import { defineEventHandler } from 'h3'
-import { sendSuccess, errors, handleAsync } from '../../../utils/api-response'
+import { sendSuccess, handleAsync } from '../../../utils/api-response'
 import { requireAdmin } from '../../../utils/user-roles'
 import { scanItems, putItem } from '../../../utils/dynamodb'
 import { getTableConfig } from '../../../lib/dynamodb-config'
