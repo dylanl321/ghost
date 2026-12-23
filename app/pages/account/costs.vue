@@ -515,6 +515,23 @@
           </div>
         </div>
       </div>
+
+    <!-- Forecast import, opened from the "Upload forecast" attention action -->
+    <UModal v-model:open="showForecastUpload" scrollable>
+      <template #content>
+        <UCard>
+          <template #header>
+            <h3 class="text-lg font-semibold text-white">Import Forecast Data</h3>
+          </template>
+          <ForecastUpload @close="showForecastUpload = false" />
+          <template #footer>
+            <div class="flex justify-end">
+              <UButton variant="ghost" @click="showForecastUpload = false">Close</UButton>
+            </div>
+          </template>
+        </UCard>
+      </template>
+    </UModal>
   </div>
 </template>
 
@@ -537,8 +554,8 @@ import type { DataMode } from '~/types/costs'
 import type { BudgetAlert } from '#shared/types/budget-alerts'
 import { getCostTagWorkspaceQuery, normalizeCostTagCreatorView } from '~/utils/cost-tag-workspace'
 import type { CostTagCreatorView } from '~/utils/cost-tag-workspace'
-import { getCurrentPeriodWindow, getTimeframeBudget } from '~/utils/cost-period'
-import { getAnnualBudgetArray } from '#shared/utils/budget-utils'
+import { getCurrentPeriodWindow } from '~/utils/cost-period'
+import { getAnnualBudgetArray, getTimeframeBudgetFields, getTimeframeSpan } from '#shared/utils/budget-utils'
 
 definePageMeta({
   keepalive: false
@@ -587,6 +604,7 @@ interface Account {
   pepCloudRecordName?: string
   pepEnvironmentName?: string
   periodBudget?: number
+  paceToDateBudget?: number
 }
 
 const supplementalAccounts = ref<Account[]>([])
@@ -709,9 +727,8 @@ const accountsWithCosts = computed<Account[]>(() => {
       totalSpend: costFromData,
       spend: costFromData,
       // Quarter and year-to-date spend is compared with the budget for the same months
-      ...(isMultiMonthCurrentTimeframe.value
-        ? { periodBudget: getTimeframeBudget(account, selectedTimeframe.value) }
-        : {})
+      // (prorated month by month); past timeframes carry no budget at all
+      ...getTimeframeBudgetFields(account, selectedTimeframe.value)
     }
   })
   
@@ -745,8 +762,6 @@ const showRegressionLine = ref(false) // Toggle for budget variance regression l
 // View By state: controls how cost data is grouped (account, service, or region)
 const viewBy = ref('LINKED_ACCOUNT')
 const isTagAnalysis = computed(() => activeChartTab.value === 'tags')
-
-const isMultiMonthCurrentTimeframe = computed(() => ['thisQuarter', 'ytd', 'thisYear'].includes(selectedTimeframe.value))
 
 // Computed property to detect if we're viewing historical data
 const isHistoricalTimeframe = computed(() => {
@@ -1202,6 +1217,8 @@ const handleSelectGroup = (accountIds: string[]) => {
 
 // Navigate to the Budget Health tab and scroll to the alerts table
 const navigateToBudgetAlerts = () => {
+  // Compare mode hides the chart tabs, so leave it or the badge appears to do nothing
+  compareMode.value = false
   activeChartTab.value = 'budget-health'
   // Wait for tab content to render before scrolling
   nextTick(() => {
@@ -1391,7 +1408,8 @@ const toDashboardAccount = (account: Account) => ({
   id: getAccountKey(account),
   name: accountDisplayName(account),
   spend: getSpend(account),
-  budget: isHistoricalTimeframe.value ? 0 : getBudget(account) * paceRatio.value,
+  // Quarter/YTD pace is prorated per month (same as the dashboard API); this month is one month
+  budget: isHistoricalTimeframe.value ? 0 : (account.paceToDateBudget ?? getBudget(account) * paceRatio.value),
   fullBudget: isHistoricalTimeframe.value ? 0 : getBudget(account),
   lineOfBusiness: account.linesOfBusiness || account.lineOfBusiness || null,
   department: (account as any).pepDepartment || account.departmentNumber || account.department || null
@@ -1456,14 +1474,16 @@ const heroPace = computed<HeroPace | null>(() => {
   if (!w || isHistoricalTimeframe.value || totalBudget.value <= 0) return null
   const spend = totalSpend.value
   const full = totalBudget.value
-  const toDate = full * paceRatio.value
+  const toDate = dashboardAccounts.value.reduce((sum, a) => sum + (a.budget > 0 ? a.budget : 0), 0)
+  // Days of the whole quarter / year, not just through the end of this month
+  const span = getTimeframeSpan(selectedTimeframe.value)
   return {
-    caption: `Day ${w.observedDays} of ${w.totalDays} in this ${w.label}`,
+    caption: `Day ${span?.elapsedDays ?? w.observedDays} of ${span?.totalDays ?? w.totalDays} in this ${w.label}`,
     right: `${formatCurrency(spend)} of ${formatCurrency(full)}`,
     aria: `${formatCurrency(spend)} spent of a ${formatCurrency(full)} budget; ${formatCurrency(toDate)} is budgeted to date`,
     periodLabel: w.label,
     spendRatio: spend / full,
-    markerRatio: paceRatio.value,
+    markerRatio: Math.min(toDate / full, 1),
     over: spend > toDate
   }
 })
@@ -1533,6 +1553,11 @@ const attentionItems = computed<AttentionItem[]>(() => buildAttentionItems({
     ? { ...item, action: { label: 'Open budget alerts', type: 'open-alerts' as const } }
     : item))
 
+// Forecast import modal (same permission as the Cost Settings import button)
+const { can: canRole } = useUserRoles()
+const canImportForecast = computed(() => canRole('forecast.import'))
+const showForecastUpload = ref(false)
+
 const handleAttentionAction = (item: AttentionItem) => {
   switch (item.action.type) {
     case 'focus-account':
@@ -1548,7 +1573,10 @@ const handleAttentionAction = (item: AttentionItem) => {
       selectedTimeframe.value = 'thisMonth'
       break
     case 'open-forecast-upload':
-      activeChartTab.value = 'forecast'
+      // The forecast tab only lists data; the importer lives in a modal. Users without
+      // import permission still land on the forecast tab to see what is loaded.
+      if (canImportForecast.value) showForecastUpload.value = true
+      else activeChartTab.value = 'forecast'
       break
     case 'open-tag-compliance':
       navigateTo('/admin/costs/tag-compliance')
@@ -1610,6 +1638,9 @@ watch([activeChartTab, selectedTag, tagView], () => {
 
 // Activity tracking for cost dashboard interactions
 watch(selectedTimeframe, (val) => { if (initialized.value) logUserAction('cost.timeframe_change', `timeframe:${val}`) })
+// Decommissioned accounts are only fetched for historical timeframes (they can have past
+// costs), so crossing between current and historical timeframes must reload the list.
+watch(isHistoricalTimeframe, () => { if (initialized.value) loadAccounts() })
 watch(activeTab, (val) => { if (initialized.value) logUserAction('cost.tab_switch', `tab:${val}`) })
 watch(activeChartTab, (val) => { if (initialized.value) logUserAction('cost.tab_switch', `chartTab:${val}`) })
 watch(dataMode, (val) => { if (initialized.value) { logUserAction('cost.mode_toggle', `mode:${val}`); useEventBus().emit('cost.data_mode_toggled', { mode: val }) } })

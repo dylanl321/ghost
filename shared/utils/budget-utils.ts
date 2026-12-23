@@ -306,3 +306,136 @@ export function getPeriodBudget(
     source: isPepData ? 'pep-monthly' : 'estimated-monthly'
   }
 }
+
+const DAY_MS = 86_400_000
+const isoDay = (ms: number) => new Date(ms).toISOString().slice(0, 10)
+
+/** 'YYYY-MM-01' key of the UTC month containing `date` (Cost Explorer month-key format). */
+export function utcMonthKey(date: Date = new Date()): string {
+  return isoDay(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), 1))
+}
+
+/**
+ * Cost Explorer MONTHLY window for a budget-vs-actual report year, in UTC.
+ * Starts at Dec of the prior year (CE invoicing-month convention) and ends at
+ * the first of next UTC month (exclusive), capped at Jan 1 of the following
+ * year. `ytdMonthMax` is the last month key counted as year-to-date.
+ */
+export function getInvoiceYearWindow(year: number, now: Date = new Date()): {
+  startDate: string
+  endDate: string
+  currentMonthKey: string
+  ytdMonthMax: string
+} {
+  const startDate = `${year - 1}-12-01`
+  const endOfCurrentMonth = isoDay(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1))
+  const maxEnd = `${year + 1}-01-01`
+  const currentMonthKey = utcMonthKey(now)
+  const yearMonthMax = `${year}-12-01`
+  return {
+    startDate,
+    endDate: maxEnd <= endOfCurrentMonth ? maxEnd : endOfCurrentMonth,
+    currentMonthKey,
+    ytdMonthMax: currentMonthKey > yearMonthMax ? yearMonthMax : currentMonthKey
+  }
+}
+
+export type CurrentTimeframe = 'thisMonth' | 'thisQuarter' | 'ytd' | 'thisYear'
+
+/**
+ * Full calendar span of a current timeframe in UTC. `toDate` is today
+ * (exclusive end of the data Cost Explorer has); `endDate` is the exclusive
+ * end of the whole month, quarter or year. Returns null for other timeframes.
+ */
+export function getTimeframeSpan(timeframe: string, referenceDate: Date = new Date()): {
+  startDate: string
+  toDate: string
+  endDate: string
+  elapsedDays: number
+  totalDays: number
+} | null {
+  const year = referenceDate.getUTCFullYear()
+  const month = referenceDate.getUTCMonth()
+  const today = Date.UTC(year, month, referenceDate.getUTCDate())
+  let start: number
+  let end: number
+  switch (timeframe) {
+    case 'thisMonth':
+      start = Date.UTC(year, month, 1)
+      end = Date.UTC(year, month + 1, 1)
+      break
+    case 'thisQuarter': {
+      const quarterMonth = Math.floor(month / 3) * 3
+      start = Date.UTC(year, quarterMonth, 1)
+      end = Date.UTC(year, quarterMonth + 3, 1)
+      break
+    }
+    case 'ytd':
+    case 'thisYear':
+      start = Date.UTC(year, 0, 1)
+      end = Date.UTC(year + 1, 0, 1)
+      break
+    default:
+      return null
+  }
+  return {
+    startDate: isoDay(start),
+    toDate: isoDay(today),
+    endDate: isoDay(end),
+    elapsedDays: Math.round((today - start) / DAY_MS),
+    totalDays: Math.round((end - start) / DAY_MS)
+  }
+}
+
+/**
+ * Budget for a current period (this month / quarter / year to date) whose
+ * Cost Explorer range is [startDate, endDate) with endDate = today.
+ * - periodBudget counts every month through the end of the current UTC month
+ *   in full, even on the 1st when endDate excludes the current month.
+ * - paceToDateBudget prorates each month by its own budget over the days in
+ *   [startDate, endDate) — 0 when no day has elapsed yet.
+ */
+export function getCurrentPeriodBudget(
+  source: BudgetSource | undefined | null,
+  startDate: string,
+  endDate: string,
+  options: { referenceDate?: Date } = {}
+): PeriodBudgetResult {
+  const reference = options.referenceDate || new Date()
+  const monthEnd = isoDay(Date.UTC(reference.getUTCFullYear(), reference.getUTCMonth() + 1, 1))
+  const fullEnd = endDate > monthEnd ? endDate : monthEnd
+  const full = getPeriodBudget(source, startDate, fullEnd, { referenceDate: reference, includeFullCurrentMonth: true })
+  if (full.periodBudget === null) return full
+  const toDate = startDate < endDate ? getPeriodBudget(source, startDate, endDate, { referenceDate: reference }) : null
+  return { ...full, paceToDateBudget: toDate?.paceToDateBudget ?? 0 }
+}
+
+/** First instant (UTC) of a 'YYYY-MM' month, for month-specific budget lookups. */
+export function monthKeyToUtcDate(month: string): Date {
+  const [year, monthNumber] = month.split('-').map(Number)
+  return new Date(Date.UTC(year!, (monthNumber || 1) - 1, 1))
+}
+
+/** Past timeframes: spend is shown but never compared with a budget. */
+export const HISTORICAL_TIMEFRAMES = ['last7days', 'last30days', 'last90days', 'lastMonth', 'lastQuarter', 'lastYear', 'last12months'] as const
+
+/**
+ * Budget fields the cost page attaches to an account for a timeframe.
+ * - Past timeframes: zero budget, so no utilization or over-budget comparison.
+ * - Quarter / year to date: the months' budgets through the current month
+ *   (periodBudget) and each month's budget prorated through yesterday
+ *   (paceToDateBudget), matching /api/costs/dashboard.
+ * - This month and anything else: no override (the monthly budget applies).
+ */
+export function getTimeframeBudgetFields(
+  source: BudgetSource | undefined | null,
+  timeframe: string,
+  referenceDate: Date = new Date()
+): { periodBudget?: number; paceToDateBudget?: number } {
+  if ((HISTORICAL_TIMEFRAMES as readonly string[]).includes(timeframe)) return { periodBudget: 0, paceToDateBudget: 0 }
+  if (!['thisQuarter', 'ytd', 'thisYear'].includes(timeframe)) return {}
+  const span = getTimeframeSpan(timeframe, referenceDate)
+  if (!span) return {}
+  const budget = getCurrentPeriodBudget(source, span.startDate, span.toDate, { referenceDate })
+  return { periodBudget: budget.periodBudget ?? 0, paceToDateBudget: budget.paceToDateBudget ?? 0 }
+}

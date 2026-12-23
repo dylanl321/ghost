@@ -214,6 +214,13 @@ export default defineEventHandler(handleAsync(async (event) => {
       }
     }
 
+    // The account and status queries are not filtered by DynamoDB, so apply the
+    // forecast-month filter here as the scan branches do.
+    if (period && (accountIds.length > 0 || accountId || status)) {
+      const items = result.items.filter((item: any) => item.forecasts && Object.hasOwn(item.forecasts, period))
+      result = { ...result, items, count: items.length }
+    }
+
     // Calculate pagination
     const page = nextToken ? 2 : 1
 

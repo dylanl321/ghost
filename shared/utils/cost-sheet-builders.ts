@@ -10,13 +10,15 @@ import type {
   ColumnConfig,
   ExportMetadata
 } from '#shared/types/export'
+import { formatMonthLabel } from './export/format'
 
 /**
  * Format timeframe to human-readable text
  */
 export function formatTimeframe(timeframe: string): string {
   const now = new Date()
-  const monthName = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
+  // UTC, matching Cost Explorer's billing months
+  const monthName = now.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 
   const timeframeMap: Record<string, string> = {
     'thisMonth': `This Month (${monthName})`,
@@ -25,10 +27,22 @@ export function formatTimeframe(timeframe: string): string {
     'last6Months': 'Last 6 Months',
     'last12Months': 'Last 12 Months',
     'yearToDate': 'Year to Date',
+    'ytd': 'Year to Date',
+    'thisQuarter': 'This Quarter',
+    'lastQuarter': 'Last Quarter',
+    'last12months': 'Last 12 Months',
     'lastYear': 'Last Year'
   }
 
   return timeframeMap[timeframe] || timeframe
+}
+
+/**
+ * Timeframes that include the current month. The costs page calls year to
+ * date 'ytd'; scheduled reports call it 'yearToDate'.
+ */
+export function isCurrentMonthTimeframe(timeframe: string): boolean {
+  return timeframe === 'thisMonth' || timeframe === 'yearToDate' || timeframe === 'ytd'
 }
 
 /**
@@ -44,6 +58,66 @@ export function formatScope(scope: string, count?: number): string {
   }
 
   return scopeMap[scope] || scope
+}
+
+/**
+ * Every ID variant (standard, commercial, GovCloud) of the given account IDs,
+ * so a selection made with one variant matches cost rows keyed by another.
+ */
+function expandAccountIds(ids: string[], accountsList: any[] = []): string[] {
+  const expanded = new Set(ids.filter(Boolean))
+  if (expanded.size === 0) return []
+  for (const account of accountsList) {
+    const variants = [
+      account?.accountId,
+      account?.awsStandardAccountID,
+      account?.awsCommercialAccountID,
+      account?.awsGovCloudAccountID,
+      account?.govCloudAccountId
+    ].filter(Boolean) as string[]
+    if (variants.some(id => expanded.has(id))) variants.forEach(id => expanded.add(id))
+  }
+  return [...expanded]
+}
+
+/** Explicitly selected accounts (all ID variants); empty means organization-wide. */
+function getSelectedAccountIds(dataset: NormalizedDataset): string[] {
+  return expandAccountIds(dataset.accounts || [], dataset.accountsList || [])
+}
+
+/**
+ * Accounts the forecast and current-month requests were scoped to: the
+ * selection, or the default cost scope when nothing is selected. Sheets that
+ * mix those responses with the (unscoped) budget analysis must use the same
+ * scope, or a scoped forecast gets spread across every account.
+ */
+function getCostScopeAccountIds(dataset: NormalizedDataset): string[] {
+  const ids = dataset.accounts?.length ? dataset.accounts : (dataset.costScopeAccounts || [])
+  return expandAccountIds(ids, dataset.accountsList || [])
+}
+
+/** Unwrap `{ data }` and, for `{ billable, proforma }` payloads, pick the mode's branch. */
+function unwrapForMode(raw: any, mode: string): any {
+  const data = raw?.data ?? raw
+  if (!data) return null
+  if (data.billable || data.proforma) return data[mode] || data.billable || data
+  return data
+}
+
+/** Sum of forecast periods in the current UTC year after the current month. */
+function sumRestOfYearForecast(forecastResponse: any, today: Date = new Date()): number {
+  const currentYear = today.getUTCFullYear()
+  const currentMonthIndex = today.getUTCMonth()
+  let total = 0
+  for (const period of forecastResponse?.forecast?.forecastResultsByTime || []) {
+    const dateStr = period?.TimePeriod?.Start || ''
+    if (!dateStr) continue
+    const date = new Date(dateStr.slice(0, 10) + 'T00:00:00Z')
+    if (date.getUTCFullYear() === currentYear && date.getUTCMonth() > currentMonthIndex) {
+      total += parseFloat(period?.MeanValue || '0') || 0
+    }
+  }
+  return total
 }
 
 /**
@@ -94,24 +168,22 @@ function getAccountMetadata(account: any, accountsList: any[]) {
 export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig | null {
   // Get data from budgetAnalysis which has the actual cost and GDMS forecast data
   const analysisData = (dataset.analysis as any)?.data || dataset.analysis
-  const byAccount = analysisData?.budgetAnalysis?.byAccount || []
+  const allAccounts = analysisData?.budgetAnalysis?.byAccount || []
+
+  // The analysis response is organization-wide; keep only the accounts the
+  // forecast (and the user's selection) covers.
+  const scopeIds = getCostScopeAccountIds(dataset)
+  const byAccount = scopeIds.length > 0
+    ? allAccounts.filter((acc: any) => scopeIds.includes(acc.accountId))
+    : allAccounts
 
   if (byAccount.length === 0) return null
 
-  // Get YTD data if available
-  const ytdSummaryData = (dataset.summary as any)?.data || dataset.summary
+  // YTD per account comes from the period=ytd summary (same source as the page)
+  const ytdSummaryData = unwrapForMode(dataset.ytdSummary, dataset.mode)
   const ytdByAccount = new Map<string, number>()
-
-  if (ytdSummaryData?.resultsByTime) {
-    ytdSummaryData.resultsByTime.forEach((result: any) => {
-      result.Groups?.forEach((group: any) => {
-        const accountId = group.Keys?.[0]
-        const cost = parseFloat(group.Metrics?.UnblendedCost?.Amount || '0')
-        if (accountId) {
-          ytdByAccount.set(accountId, (ytdByAccount.get(accountId) || 0) + cost)
-        }
-      })
-    })
+  for (const acc of ytdSummaryData?.accounts || []) {
+    if (acc?.accountId) ytdByAccount.set(acc.accountId, Number(acc.totalCost) || 0)
   }
 
   // Get current month forecast data if available
@@ -123,9 +195,9 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
 
   // Get year-end forecast if available
   const yearEndForecastData = (dataset.yearEndForecast as any)?.data || dataset.yearEndForecast
-  const totalYearEndForecast = yearEndForecastData?.forecast?.total?.Amount
-    ? parseFloat(yearEndForecastData.forecast.total.Amount)
-    : 0
+  // The year-end forecast covers the next 12 months; only this year's months
+  // belong in a full-year estimate (same rule as the Year-End Summary sheet)
+  const totalYearEndForecast = sumRestOfYearForecast(yearEndForecastData)
 
   const hasYtdData = ytdByAccount.size > 0
   const hasForecastData = totalForecastRemainder > 0 || totalYearEndForecast > 0
@@ -170,8 +242,8 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
     const forecastRemainder = totalForecastRemainder * proportion
     const endOfMonthForecast = totalCost + forecastRemainder
 
-    // Get YTD total
-    const ytdTotal = ytdByAccount.get(account.accountId) || 0
+    // Get YTD total (the ytd summary includes the current month)
+    const ytdTotal = ytdByAccount.get(account.accountId) ?? totalCost
 
     // Calculate full year estimate: past months + end of month + future months
     const pastMonthsActual = ytdTotal - totalCost
@@ -303,8 +375,8 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
   export function createHistoricalSheet(dataset: NormalizedDataset): SheetConfig | null {
     if (!dataset.historical) return null
 
-    const historicalResponse = (dataset.historical as any)?.data || dataset.historical
-    const monthlyBreakdown = historicalResponse.monthlyBreakdown || []
+    const historicalResponse = unwrapForMode(dataset.historical, dataset.mode) // proforma mode nests under .proforma
+    const monthlyBreakdown = historicalResponse?.monthlyBreakdown || []
 
     if (monthlyBreakdown.length === 0) return null
 
@@ -367,12 +439,13 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
     if (!currentMonthSummary) return null
 
     const today = new Date()
-    const currentMonthName = today.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })
-    const dayOfMonth = today.getDate()
+    const currentMonthName = today.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    // Cost Explorer month-to-date runs through yesterday (UTC)
+    const completedDays = today.getUTCDate() - 1
 
     // Get current month actual (MTD)
     let currentMonthActual = 0
-    const selectedAccounts = dataset.accounts || []
+    const selectedAccounts = getSelectedAccountIds(dataset)
     const filterBySelection = selectedAccounts.length > 0
 
     if (mode === 'proforma' && currentMonthSummary?.proforma?.accounts) {
@@ -406,7 +479,7 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
     const endOfMonthProjection = currentMonthActual + remainderForecast
 
     const data = [
-      { metric: 'Month-to-Date Actual', value: currentMonthActual, description: `Actual costs through day ${dayOfMonth}` },
+      { metric: 'Month-to-Date Actual', value: currentMonthActual, description: completedDays > 0 ? `Actual costs through day ${completedDays}` : 'No completed days yet this month' },
       { metric: 'Forecast to Month End', value: remainderForecast, description: 'Projected costs for remainder of month' },
       { metric: 'End-of-Month Projection', value: endOfMonthProjection, description: 'Total projected cost for the month' }
     ]
@@ -439,22 +512,23 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
  */
   export function createMonthlyBreakdownSheet(dataset: NormalizedDataset): SheetConfig | null {
     // Only show this for current timeframes, not historical ones
-    if (dataset.timeframe !== 'thisMonth' && dataset.timeframe !== 'yearToDate') {
+    if (!isCurrentMonthTimeframe(dataset.timeframe)) {
       return null
     }
 
-    const historicalResponse = (dataset.historical as any)?.data || dataset.historical
+    const historicalResponse = unwrapForMode(dataset.historical, dataset.mode) // proforma mode nests under .proforma
     const monthlyBreakdown = historicalResponse?.monthlyBreakdown || []
     const currentMonthSummary = (dataset.currentMonthOrgWide as any)?.data || dataset.currentMonthOrgWide
     const currentForecast = (dataset.forecast as any)?.data || dataset.forecast
     const yearEndForecast = (dataset.yearEndForecast as any)?.data || dataset.yearEndForecast
     const mode = dataset.mode
 
+    // UTC, matching Cost Explorer's billing months
     const today = new Date()
-    const currentYear = today.getFullYear()
-    const currentMonthIndex = today.getMonth() // 0-11
+    const currentYear = today.getUTCFullYear()
+    const currentMonthIndex = today.getUTCMonth() // 0-11
 
-    const selectedAccounts = dataset.accounts || []
+    const selectedAccounts = getSelectedAccountIds(dataset)
     const filterBySelection = selectedAccounts.length > 0
     const usingFilteredHistorical = filterBySelection && !!dataset.historical
 
@@ -519,9 +593,8 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
 
     // Build full year view
     for (let m = 0; m < 12; m++) {
-      const date = new Date(currentYear, m, 1)
       const monthKey = `${currentYear}-${String(m + 1).padStart(2, '0')}`
-      const monthLabel = date.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+      const monthLabel = formatMonthLabel(monthKey)
 
       if (m < currentMonthIndex) {
         // Past months - use historical
@@ -611,8 +684,7 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
     ]
 
     const data = forecastByTime.map((period: any) => {
-      const date = new Date(period?.TimePeriod?.Start || '')
-      const monthLabel = date.toLocaleDateString('en-US', { year: 'numeric', month: 'short' })
+      const monthLabel = formatMonthLabel(period?.TimePeriod?.Start || '')
 
       return {
         month: monthLabel,
@@ -668,31 +740,43 @@ export function createProformaBillableComparisonSheets(
 }
 
 /**
+ * Years the comparison covers. Rows carry them (from the API request); fall
+ * back to last year + this year (UTC) for rows that don't.
+ */
+function comparisonYears(data: any[]): { historicalYear: number; forecastYear: number } {
+  const currentYear = new Date().getUTCFullYear()
+  const forecastYear = Number(data[0]?.forecastYear) || currentYear
+  const historicalYear = Number(data[0]?.historicalYear) || forecastYear - 1
+  return { historicalYear, forecastYear }
+}
+
+/**
  * Sheet 1: Summary Sheet - Year totals and month totals
  */
 function createProformaBillableSummarySheet(data: any[]): SheetConfig | null {
   if (!data || data.length === 0) return null
+  const { historicalYear, forecastYear } = comparisonYears(data)
 
   // Calculate overall totals
-  let billable2025Total = 0
-  let proforma2025Total = 0
-  let billable2026Total = 0
-  let proforma2026Total = 0
+  let billableHistoricalTotal = 0
+  let proformaHistoricalTotal = 0
+  let billableForecastTotal = 0
+  let proformaForecastTotal = 0
 
   data.forEach((account) => {
-    billable2025Total += account.billable2025 || 0
-    proforma2025Total += account.proforma2025 || 0
-    billable2026Total += account.billable2026 || 0
-    proforma2026Total += account.proforma2026 || 0
+    billableHistoricalTotal += account.billableHistorical || 0
+    proformaHistoricalTotal += account.proformaHistorical || 0
+    billableForecastTotal += account.billableForecast || 0
+    proformaForecastTotal += account.proformaForecast || 0
   })
 
-  const savings2025Total = billable2025Total - proforma2025Total
-  const savings2026Total = billable2026Total - proforma2026Total
-  const savingsPercent2025 = billable2025Total > 0
-    ? (savings2025Total / billable2025Total) * 100
+  const savingsHistoricalTotal = billableHistoricalTotal - proformaHistoricalTotal
+  const savingsForecastTotal = billableForecastTotal - proformaForecastTotal
+  const savingsPercentHistorical = billableHistoricalTotal > 0
+    ? (savingsHistoricalTotal / billableHistoricalTotal) * 100
     : 0
-  const savingsPercent2026 = billable2026Total > 0
-    ? (savings2026Total / billable2026Total) * 100
+  const savingsPercentForecast = billableForecastTotal > 0
+    ? (savingsForecastTotal / billableForecastTotal) * 100
     : 0
 
   // Build month-by-month totals
@@ -723,34 +807,35 @@ function createProformaBillableSummarySheet(data: any[]): SheetConfig | null {
     .sort((a, b) => a.month.localeCompare(b.month))
 
   // Build summary data
-  const summaryData = [
-    { category: '2025 TOTALS', metric: 'Billable', value: billable2025Total },
-    { category: '2025 TOTALS', metric: 'Proforma', value: proforma2025Total },
-    { category: '2025 TOTALS', metric: 'Savings', value: savings2025Total },
-    { category: '2025 TOTALS', metric: 'Savings %', value: savingsPercent2025 / 100 },
-    { category: '', metric: '', value: null }, // Spacer
-    { category: '2026 FORECAST', metric: 'Billable', value: billable2026Total },
-    { category: '2026 FORECAST', metric: 'Proforma', value: proforma2026Total },
-    { category: '2026 FORECAST', metric: 'Savings', value: savings2026Total },
-    { category: '2026 FORECAST', metric: 'Savings %', value: savingsPercent2026 / 100 },
-    { category: '', metric: '', value: null }, // Spacer
-    { category: 'GRAND TOTAL', metric: 'Billable (2025+2026)', value: billable2025Total + billable2026Total },
-    { category: 'GRAND TOTAL', metric: 'Proforma (2025+2026)', value: proforma2025Total + proforma2026Total },
-    { category: 'GRAND TOTAL', metric: 'Total Savings', value: savings2025Total + savings2026Total }
+  // Savings % goes in its own percentage column: in the Amount (currency)
+  // column 12% would read as "$0.12"
+  const summaryData: Array<{ category: string; metric: string; value?: number | null; percent?: number | null }> = [
+    { category: `${historicalYear} TOTALS`, metric: 'Billable', value: billableHistoricalTotal },
+    { category: `${historicalYear} TOTALS`, metric: 'Proforma', value: proformaHistoricalTotal },
+    { category: `${historicalYear} TOTALS`, metric: 'Savings', value: savingsHistoricalTotal },
+    { category: `${historicalYear} TOTALS`, metric: 'Savings %', percent: savingsPercentHistorical },
+    { category: '', metric: '' }, // Spacer
+    { category: `${forecastYear} FORECAST`, metric: 'Billable', value: billableForecastTotal },
+    { category: `${forecastYear} FORECAST`, metric: 'Proforma', value: proformaForecastTotal },
+    { category: `${forecastYear} FORECAST`, metric: 'Savings', value: savingsForecastTotal },
+    { category: `${forecastYear} FORECAST`, metric: 'Savings %', percent: savingsPercentForecast },
+    { category: '', metric: '' }, // Spacer
+    { category: 'GRAND TOTAL', metric: `Billable (${historicalYear}+${forecastYear})`, value: billableHistoricalTotal + billableForecastTotal },
+    { category: 'GRAND TOTAL', metric: `Proforma (${historicalYear}+${forecastYear})`, value: proformaHistoricalTotal + proformaForecastTotal },
+    { category: 'GRAND TOTAL', metric: 'Total Savings', value: savingsHistoricalTotal + savingsForecastTotal }
   ]
 
   // Add monthly breakdown
-  summaryData.push({ category: '', metric: '', value: null }) // Spacer
-  summaryData.push({ category: 'MONTHLY TOTALS', metric: '', value: null }) // Header
+  summaryData.push({ category: '', metric: '' }) // Spacer
+  summaryData.push({ category: 'MONTHLY TOTALS', metric: '' }) // Header
 
   monthlyTotals.forEach((m) => {
-    const date = new Date(m.month + '-01')
-    const monthLabel = date.toLocaleDateString('en-US', { year: 'numeric', month: 'short' })
+    const monthLabel = formatMonthLabel(m.month)
 
     summaryData.push({ category: monthLabel, metric: 'Billable', value: m.billable })
     summaryData.push({ category: monthLabel, metric: 'Proforma', value: m.proforma })
     summaryData.push({ category: monthLabel, metric: 'Savings', value: m.savings })
-    summaryData.push({ category: monthLabel, metric: 'Savings %', value: m.savingsPercent / 100 })
+    summaryData.push({ category: monthLabel, metric: 'Savings %', percent: m.savingsPercent })
   })
 
   const columns: ColumnConfig[] = [
@@ -763,13 +848,14 @@ function createProformaBillableSummarySheet(data: any[]): SheetConfig | null {
       decimals: 2,
       alignment: 'right',
       width: 20
-    }
+    },
+    { key: 'percent', header: 'Savings %', format: 'percentage', decimals: 1, alignment: 'right', width: 12 }
   ]
 
   return {
     name: 'Summary',
     type: 'table',
-    description: 'Proforma vs Billable Summary - Year and Month Totals. 2025 shows actual costs (YTD). 2026 shows AWS Cost Forecast distributed proportionally to accounts based on their 2025 cost share.',
+    description: `Proforma vs Billable Summary - Year and Month Totals. ${historicalYear} shows actual costs. ${forecastYear} shows actual costs to date plus the AWS Cost Explorer forecast for the rest of the year.`,
     data: summaryData,
     columns,
     formatting: {
@@ -820,8 +906,7 @@ function createProformaBillableMonthlySheet(data: any[]): SheetConfig | null {
 
   // Add columns for each month
   sortedMonths.forEach((month) => {
-    const date = new Date(month + '-01')
-    const monthLabel = date.toLocaleDateString('en-US', { year: 'numeric', month: 'short' })
+    const monthLabel = formatMonthLabel(month)
 
     columns.push({
       key: `${month}_billable`,
@@ -937,6 +1022,7 @@ function createProformaBillableMonthlySheet(data: any[]): SheetConfig | null {
  */
 function createProformaBillableAccountSheet(data: any[]): SheetConfig | null {
   if (!data || data.length === 0) return null
+  const { historicalYear, forecastYear } = comparisonYears(data)
 
   // Group by LOB
   const lobGroups = new Map<string, any[]>()
@@ -953,14 +1039,14 @@ function createProformaBillableAccountSheet(data: any[]): SheetConfig | null {
     { key: 'lob', header: 'LOB', format: 'text', width: 20 },
     { key: 'accountId', header: 'Account ID', format: 'text', width: 18 },
     { key: 'accountName', header: 'Account Name', format: 'text', width: 30 },
-    { key: 'billable2025', header: '2025 Billable', format: 'currency', decimals: 2, alignment: 'right', width: 15 },
-    { key: 'proforma2025', header: '2025 Proforma', format: 'currency', decimals: 2, alignment: 'right', width: 15 },
-    { key: 'savings2025', header: '2025 Savings', format: 'currency', decimals: 2, alignment: 'right', width: 15 },
-    { key: 'savingsPercent2025', header: '2025 Savings %', format: 'percentage', decimals: 1, alignment: 'right', width: 12 },
-    { key: 'billable2026', header: '2026 Billable', format: 'currency', decimals: 2, alignment: 'right', width: 15 },
-    { key: 'proforma2026', header: '2026 Proforma', format: 'currency', decimals: 2, alignment: 'right', width: 15 },
-    { key: 'savings2026', header: '2026 Savings', format: 'currency', decimals: 2, alignment: 'right', width: 15 },
-    { key: 'savingsPercent2026', header: '2026 Savings %', format: 'percentage', decimals: 1, alignment: 'right', width: 12 }
+    { key: 'billableHistorical', header: `${historicalYear} Billable`, format: 'currency', decimals: 2, alignment: 'right', width: 15 },
+    { key: 'proformaHistorical', header: `${historicalYear} Proforma`, format: 'currency', decimals: 2, alignment: 'right', width: 15 },
+    { key: 'savingsHistorical', header: `${historicalYear} Savings`, format: 'currency', decimals: 2, alignment: 'right', width: 15 },
+    { key: 'savingsPercentHistorical', header: `${historicalYear} Savings %`, format: 'percentage', decimals: 1, alignment: 'right', width: 12 },
+    { key: 'billableForecast', header: `${forecastYear} Billable`, format: 'currency', decimals: 2, alignment: 'right', width: 15 },
+    { key: 'proformaForecast', header: `${forecastYear} Proforma`, format: 'currency', decimals: 2, alignment: 'right', width: 15 },
+    { key: 'savingsForecast', header: `${forecastYear} Savings`, format: 'currency', decimals: 2, alignment: 'right', width: 15 },
+    { key: 'savingsPercentForecast', header: `${forecastYear} Savings %`, format: 'percentage', decimals: 1, alignment: 'right', width: 12 }
   ]
 
   // Build rows grouped by LOB
@@ -980,14 +1066,14 @@ function createProformaBillableAccountSheet(data: any[]): SheetConfig | null {
         lob: account.lob || 'Unassigned',
         accountId: account.accountId,
         accountName: account.accountName,
-        billable2025: account.billable2025,
-        proforma2025: account.proforma2025,
-        savings2025: account.savings2025,
-        savingsPercent2025: account.savingsPercent2025,
-        billable2026: account.billable2026,
-        proforma2026: account.proforma2026,
-        savings2026: account.savings2026,
-        savingsPercent2026: account.savingsPercent2026
+        billableHistorical: account.billableHistorical,
+        proformaHistorical: account.proformaHistorical,
+        savingsHistorical: account.savingsHistorical,
+        savingsPercentHistorical: account.savingsPercentHistorical,
+        billableForecast: account.billableForecast,
+        proformaForecast: account.proformaForecast,
+        savingsForecast: account.savingsForecast,
+        savingsPercentForecast: account.savingsPercentForecast
       })
     })
 
@@ -996,22 +1082,22 @@ function createProformaBillableAccountSheet(data: any[]): SheetConfig | null {
       lob: `${lob} SUBTOTAL`,
       accountId: '',
       accountName: '',
-      billable2025: accounts.reduce((sum, acc) => sum + (acc.billable2025 || 0), 0),
-      proforma2025: accounts.reduce((sum, acc) => sum + (acc.proforma2025 || 0), 0),
-      savings2025: accounts.reduce((sum, acc) => sum + (acc.savings2025 || 0), 0),
-      savingsPercent2025: 0,
-      billable2026: accounts.reduce((sum, acc) => sum + (acc.billable2026 || 0), 0),
-      proforma2026: accounts.reduce((sum, acc) => sum + (acc.proforma2026 || 0), 0),
-      savings2026: accounts.reduce((sum, acc) => sum + (acc.savings2026 || 0), 0),
-      savingsPercent2026: 0
+      billableHistorical: accounts.reduce((sum, acc) => sum + (acc.billableHistorical || 0), 0),
+      proformaHistorical: accounts.reduce((sum, acc) => sum + (acc.proformaHistorical || 0), 0),
+      savingsHistorical: accounts.reduce((sum, acc) => sum + (acc.savingsHistorical || 0), 0),
+      savingsPercentHistorical: 0,
+      billableForecast: accounts.reduce((sum, acc) => sum + (acc.billableForecast || 0), 0),
+      proformaForecast: accounts.reduce((sum, acc) => sum + (acc.proformaForecast || 0), 0),
+      savingsForecast: accounts.reduce((sum, acc) => sum + (acc.savingsForecast || 0), 0),
+      savingsPercentForecast: 0
     }
 
     // Calculate subtotal percentages
-    lobSubtotal.savingsPercent2025 = lobSubtotal.billable2025 > 0
-      ? (lobSubtotal.savings2025 / lobSubtotal.billable2025) * 100
+    lobSubtotal.savingsPercentHistorical = lobSubtotal.billableHistorical > 0
+      ? (lobSubtotal.savingsHistorical / lobSubtotal.billableHistorical) * 100
       : 0
-    lobSubtotal.savingsPercent2026 = lobSubtotal.billable2026 > 0
-      ? (lobSubtotal.savings2026 / lobSubtotal.billable2026) * 100
+    lobSubtotal.savingsPercentForecast = lobSubtotal.billableForecast > 0
+      ? (lobSubtotal.savingsForecast / lobSubtotal.billableForecast) * 100
       : 0
 
     rows.push(lobSubtotal)
@@ -1022,21 +1108,21 @@ function createProformaBillableAccountSheet(data: any[]): SheetConfig | null {
     lob: 'GRAND TOTAL',
     accountId: '',
     accountName: '',
-    billable2025: data.reduce((sum, acc) => sum + (acc.billable2025 || 0), 0),
-    proforma2025: data.reduce((sum, acc) => sum + (acc.proforma2025 || 0), 0),
-    savings2025: data.reduce((sum, acc) => sum + (acc.savings2025 || 0), 0),
-    savingsPercent2025: 0,
-    billable2026: data.reduce((sum, acc) => sum + (acc.billable2026 || 0), 0),
-    proforma2026: data.reduce((sum, acc) => sum + (acc.proforma2026 || 0), 0),
-    savings2026: data.reduce((sum, acc) => sum + (acc.savings2026 || 0), 0),
-    savingsPercent2026: 0
+    billableHistorical: data.reduce((sum, acc) => sum + (acc.billableHistorical || 0), 0),
+    proformaHistorical: data.reduce((sum, acc) => sum + (acc.proformaHistorical || 0), 0),
+    savingsHistorical: data.reduce((sum, acc) => sum + (acc.savingsHistorical || 0), 0),
+    savingsPercentHistorical: 0,
+    billableForecast: data.reduce((sum, acc) => sum + (acc.billableForecast || 0), 0),
+    proformaForecast: data.reduce((sum, acc) => sum + (acc.proformaForecast || 0), 0),
+    savingsForecast: data.reduce((sum, acc) => sum + (acc.savingsForecast || 0), 0),
+    savingsPercentForecast: 0
   }
 
-  grandTotal.savingsPercent2025 = grandTotal.billable2025 > 0
-    ? (grandTotal.savings2025 / grandTotal.billable2025) * 100
+  grandTotal.savingsPercentHistorical = grandTotal.billableHistorical > 0
+    ? (grandTotal.savingsHistorical / grandTotal.billableHistorical) * 100
     : 0
-  grandTotal.savingsPercent2026 = grandTotal.billable2026 > 0
-    ? (grandTotal.savings2026 / grandTotal.billable2026) * 100
+  grandTotal.savingsPercentForecast = grandTotal.billableForecast > 0
+    ? (grandTotal.savingsForecast / grandTotal.billableForecast) * 100
     : 0
 
   rows.push(grandTotal)
@@ -1069,18 +1155,19 @@ function createProformaBillableAccountSheet(data: any[]): SheetConfig | null {
   export function createYearEndSummarySheet(dataset: NormalizedDataset): SheetConfig | null {
     if (!dataset.historical && !dataset.yearEndForecast) return null
 
-    const historicalResponse = (dataset.historical as any)?.data || dataset.historical
+    const historicalResponse = unwrapForMode(dataset.historical, dataset.mode) // proforma mode nests under .proforma
     const monthlyBreakdown = historicalResponse?.monthlyBreakdown || []
     const currentMonthSummary = (dataset.currentMonthOrgWide as any)?.data || dataset.currentMonthOrgWide
     const currentForecast = (dataset.forecast as any)?.data || dataset.forecast
     const yearEndForecast = (dataset.yearEndForecast as any)?.data || dataset.yearEndForecast
     const mode = dataset.mode
 
+    // UTC, matching Cost Explorer's billing months
     const today = new Date()
-    const currentYear = today.getFullYear()
-    const currentMonthIndex = today.getMonth() // 0-11
+    const currentYear = today.getUTCFullYear()
+    const currentMonthIndex = today.getUTCMonth() // 0-11
 
-    const selectedAccounts = dataset.accounts || []
+    const selectedAccounts = getSelectedAccountIds(dataset)
     const filterBySelection = selectedAccounts.length > 0
     const usingFilteredHistorical = filterBySelection && !!dataset.historical
 
@@ -1160,7 +1247,9 @@ function createProformaBillableAccountSheet(data: any[]): SheetConfig | null {
 
     // Get total GDMS forecast from analysis data
     const analysisData = (dataset.analysis as any)?.data || dataset.analysis
-    const byAccount = analysisData?.budgetAnalysis?.byAccount || []
+    const scopeIds = getCostScopeAccountIds(dataset)
+    const byAccount = (analysisData?.budgetAnalysis?.byAccount || [])
+      .filter((account: any) => scopeIds.length === 0 || scopeIds.includes(account.accountId))
     const monthlyGDMSForecast = byAccount.reduce((sum: number, account: any) => {
       return sum + (account.budgetedCost || account.budget || 0)
     }, 0)

@@ -10,7 +10,8 @@ import { defineEventHandler, getQuery } from 'h3'
 import { getCostAndUsage, getProformaCosts } from '../../utils/cost-explorer'
 import { sendSuccess, errors, handleAsync } from '../../utils/api-response'
 import { registerEndpoint } from '../../plugins/swagger'
-import { parseAndValidateAccountFilters, getAccountIdsFromCriteria } from '../../utils/account-filters'
+import { parseAndValidateAccountFilters, getAccountIdsFromCriteria, hasActiveFilters } from '../../utils/account-filters'
+import { parseCostEnvironment } from '../../utils/cost-query-params'
 import { getAccountScopeCacheKey } from '../../utils/cache-keys'
 import { buildCostExplorerTagFilter, getCostTagFilterCacheKey, parseCostTagFilter } from '../../utils/cost-tag-filters'
 import { costCache, CacheTags } from '../../utils/cache-manager'
@@ -202,17 +203,12 @@ registerEndpoint('/api/costs/historical', 'GET', {
 })
 
 // Parse query parameters including environment
-function parseQueryParams(event: any) {
-  const query = getQuery(event)
-  return {
-    environment: ((query.environment as string) || 'commercial') as 'commercial' | 'govcloud'
-  }
-}
-
 export default defineEventHandler(handleAsync(async (event) => {
   const startTime = Date.now()
   const query = getQuery(event)
-  const { environment } = parseQueryParams(event)
+  const environmentParam = parseCostEnvironment(query.environment)
+  if (environmentParam.error !== undefined) return errors.badRequest(event, environmentParam.error)
+  const environment = environmentParam.value
 
   // Validate required period parameter
   const period = query.period as RelativePeriod
@@ -223,7 +219,11 @@ export default defineEventHandler(handleAsync(async (event) => {
   // Validate date parameters for the historical period
   let dateRange: { startDate: string; endDate: string; description?: string; empty: boolean }
   try {
+    // Explicit dates are passed through so combining them with a period is a 400
+    // (as on /api/costs/summary) instead of being silently ignored.
     dateRange = validateDateParams({
+      startDate: query.startDate as string,
+      endDate: query.endDate as string,
       period: period
     })
   } catch (error) {
@@ -264,7 +264,7 @@ export default defineEventHandler(handleAsync(async (event) => {
   }
 
   // Get filtered account IDs only if specific filters are provided
-  const filteredAccountIds = (accountFilters.accountIds || accountFilters.linesOfBusiness || accountFilters.departments)
+  const filteredAccountIds = hasActiveFilters(accountFilters)
     ? await getAccountIdsFromCriteria(accountFilters)
     : undefined
 

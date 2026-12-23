@@ -30,6 +30,7 @@ import { ListBillingViewsCommand } from '@aws-sdk/client-billing'
 import { GetCostAndUsageCommand } from '@aws-sdk/client-cost-explorer'
 import { getBillingClient, getCostExplorerClient } from '../lib/aws-client-factory'
 import { logger } from './logger'
+import { getInvoiceYearWindow } from '../../shared/utils/budget-utils'
 
 const PAYER_ACCOUNT_ID = process.env.AWS_MASTER_ACCOUNT_ID || '205950196477'
 
@@ -89,15 +90,8 @@ export async function queryDevOrgChargesByMonth(year: number): Promise<DevOrgMon
   }
 
   // Start from Dec of prior year so CE returns End="${year}-01-01" (January invoicing month).
-  const startDate = `${year - 1}-12-01`
-  const now = new Date()
-  const localYear = now.getFullYear()
-  const localMonth = now.getMonth()
-  const nextMonthYear = localMonth === 11 ? localYear + 1 : localYear
-  const nextMonth = localMonth === 11 ? 1 : localMonth + 2
-  const endOfCurrentMonth = `${nextMonthYear}-${String(nextMonth).padStart(2, '0')}-01`
-  const maxEnd = `${year + 1}-01-01`
-  const endDate = maxEnd <= endOfCurrentMonth ? maxEnd : endOfCurrentMonth
+  // Same UTC window as the budget-vs-actual report.
+  const { startDate, endDate } = getInvoiceYearWindow(year)
 
   if (startDate >= endDate) return empty
 

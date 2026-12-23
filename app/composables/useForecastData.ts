@@ -2,15 +2,16 @@
  * Composable for managing forecast data operations
  */
 
-import { ref, computed } from 'vue'
+import { computed } from 'vue'
 
 const logger = createLogger('ForecastData')
 
 export const useForecastData = () => {
-  // State
-  const forecastData = ref<any[]>([])
-  const isLoading = ref(false)
-  const error = ref<string | null>(null)
+  // Shared state: ForecastUpload refetches after an import, and ForecastDataTable must
+  // see that data. Per-call refs left the table showing the pre-upload rows.
+  const forecastData = useState<any[]>('forecast-data:rows', () => [])
+  const isLoading = useState<boolean>('forecast-data:loading', () => false)
+  const error = useState<string | null>('forecast-data:error', () => null)
 
   // Computed
   const hasData = computed(() => forecastData.value.length > 0)

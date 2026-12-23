@@ -5,7 +5,7 @@
  */
 
 import * as XLSX from 'xlsx'
-import type { DataExportConfig, SheetConfig } from '#shared/types/export'
+import type { ColumnConfig, DataExportConfig, SheetConfig } from '#shared/types/export'
 import { formatCellValue, normalizeSheetData, calculateColumnWidths } from './format'
 
 /**
@@ -97,8 +97,14 @@ function createWorksheet(sheet: SheetConfig, config: DataExportConfig): XLSX.Wor
     })
   )
 
+  // Numeric columns keep real numbers so Excel can sum them; the column's
+  // number format (applied in applyWorksheetStyling) handles the display.
+  const cellRows = rows.map((row, rowIndex) =>
+    row.map((cell, index) => toXlsxCellValue(cell, sheet.columns?.[index], formattedRows[rowIndex]![index]!))
+  )
+
   // Create worksheet with headers and data
-  const data = [headers, ...formattedRows]
+  const data = [headers, ...cellRows]
   const worksheet = XLSX.utils.aoa_to_sheet(data)
 
   // Apply styling
@@ -120,6 +126,29 @@ function createWorksheet(sheet: SheetConfig, config: DataExportConfig): XLSX.Wor
   }
 
   return worksheet
+}
+
+const NUMERIC_FORMATS = new Set(['currency', 'percentage', 'number'])
+
+/**
+ * Value written to an XLSX cell. Currency, number and percentage columns get
+ * numbers (sheet builders hold percentages as 12.5 for 12.5%, stored as 0.125
+ * for Excel's % format); everything else keeps its display string.
+ */
+export function toXlsxCellValue(value: any, column: ColumnConfig | undefined, formatted: string): string | number | null {
+  if (value === null || value === undefined || value === '') return null
+  if (column?.format && NUMERIC_FORMATS.has(column.format)) {
+    const num = typeof value === 'number' ? value : Number.parseFloat(String(value))
+    if (Number.isFinite(num)) {
+      const stored = column.format === 'percentage' ? num / 100 : num
+      return Object.is(stored, -0) ? 0 : stored
+    }
+  }
+  return formatted
+}
+
+function decimalsPattern(decimals: number): string {
+  return decimals > 0 ? `.${'0'.repeat(decimals)}` : ''
 }
 
 /**
@@ -194,12 +223,12 @@ function applyWorksheetStyling(
 
           // Apply number formatting
           if (column.format === 'currency') {
-            worksheet[cellRef].z = '$#,##0.00'
+            const d = decimalsPattern(column.decimals ?? 2)
+            worksheet[cellRef].z = `$#,##0${d};-$#,##0${d}`
           } else if (column.format === 'percentage') {
-            worksheet[cellRef].z = '0.00%'
+            worksheet[cellRef].z = `0${decimalsPattern(column.decimals ?? 2)}%`
           } else if (column.format === 'number') {
-            const decimals = column.decimals ?? 2
-            worksheet[cellRef].z = decimals > 0 ? `#,##0.${'0'.repeat(decimals)}` : '#,##0'
+            worksheet[cellRef].z = `#,##0${decimalsPattern(column.decimals ?? 2)}`
           } else if (column.format === 'date') {
             worksheet[cellRef].z = 'mmm d, yyyy'
           } else if (column.format === 'datetime') {

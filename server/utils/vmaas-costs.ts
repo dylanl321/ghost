@@ -5,6 +5,7 @@ import {
   type Volume
 } from '@aws-sdk/client-ec2'
 import { ScanCommand } from '@aws-sdk/client-dynamodb'
+import { createError } from 'h3'
 import { unmarshall } from '@aws-sdk/util-dynamodb'
 import { getDynamoDBClient, getEC2Client } from '../lib/aws-client-factory'
 import { costCache, CacheTags } from './cache-manager'
@@ -88,6 +89,8 @@ export interface VmaasCostReport {
     available: boolean
   }
   projections: {
+    /** UTC month (YYYY-MM) whose hours the scheduled and 24/7 projections use. */
+    month: string
     scheduled_monthly_usd: number
     always_on_monthly_usd: number
     schedule_savings_usd: number
@@ -194,18 +197,37 @@ function parseTime(value: string | undefined): { hour: number; minute: number } 
   return { hour, minute }
 }
 
-const WEEKDAYS = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat']
+const WEEKDAY_NAMES: Record<string, number> = {
+  sun: 0, sunday: 0,
+  mon: 1, monday: 1,
+  tue: 2, tues: 2, tuesday: 2,
+  wed: 3, wednesday: 3,
+  thu: 4, thur: 4, thurs: 4, thursday: 4,
+  fri: 5, friday: 5,
+  sat: 6, saturday: 6
+}
+
+/**
+ * Only plain weekday names are accepted. Instance Scheduler's nth-weekday
+ * (`mon#1`) and last-weekday (`friL`) forms are rejected so the estimate is
+ * marked unavailable instead of being counted as every such weekday.
+ */
+function weekdayIndex(text: string): number {
+  return Object.hasOwn(WEEKDAY_NAMES, text) ? WEEKDAY_NAMES[text]! : -1
+}
 
 function expandWeekdayToken(token: string): number[] | null {
   const normalized = token.trim().toLowerCase()
   if (!normalized) return []
   if (/^[0-6]$/.test(normalized)) return [Number(normalized)]
-  const single = WEEKDAYS.indexOf(normalized.slice(0, 3))
-  if (!normalized.includes('-')) return single >= 0 ? [single] : null
+  if (!normalized.includes('-')) {
+    const single = weekdayIndex(normalized)
+    return single >= 0 ? [single] : null
+  }
   const [startText, endText, extra] = normalized.split('-')
-  if (!startText || !endText || extra) return null
-  const start = WEEKDAYS.indexOf(startText.slice(0, 3))
-  const end = WEEKDAYS.indexOf(endText.slice(0, 3))
+  if (!startText || !endText || extra !== undefined) return null
+  const start = weekdayIndex(startText)
+  const end = weekdayIndex(endText)
   if (start < 0 || end < 0) return null
   const days: number[] = []
   for (let current = start; ; current = (current + 1) % 7) {
@@ -280,57 +302,81 @@ export function allocateVmaasActuals(input: {
   billableTotal: number
   proformaTotal: number
   groups: VmaasBillableGroup[]
-}): { rows: Array<VmaasBillableGroup & { allocation_share: number; allocated_proforma_usd: number }>; allocatedDirect: number; sharedResidual: number; reconciled: boolean } {
+}): { rows: Array<VmaasBillableGroup & { allocation_share: number; allocated_proforma_usd: number }>; allocatedDirect: number; sharedResidual: number; reconciled: boolean; issues: string[] } {
   if (!Number.isFinite(input.billableTotal) || input.billableTotal <= 0) throw new Error('billable total must be positive')
   if (!Number.isFinite(input.proformaTotal)) throw new Error('pro forma total is unavailable')
   if (!input.groups.length) throw new Error('no tenant-tagged direct usage was found')
-  const rows = input.groups.map(group => {
-    const share = group.billable_direct_usd / input.billableTotal
-    return {
-      ...group,
-      allocation_share: share,
-      allocated_proforma_usd: round(input.proformaTotal * share)
-    }
-  })
-  const allocatedDirect = round(rows.reduce((total, row) => total + row.allocated_proforma_usd, 0))
+  const shares = input.groups.map(group => group.billable_direct_usd / input.billableTotal)
+
+  // Largest-remainder rounding: round the allocated total once, floor each
+  // row to whole cents, then hand the leftover cents to the rows with the
+  // largest fractional parts so the rows sum exactly to the allocated total.
+  // The tiny epsilon keeps float noise (e.g. 3332.9999999) from losing a cent.
+  const exactCents = shares.map(share => input.proformaTotal * share * 100)
+  const targetCents = Math.round(exactCents.reduce((total, cents) => total + cents, 0) + 1e-9)
+  const cents = exactCents.map(value => Math.floor(value + 1e-9))
+  let leftover = targetCents - cents.reduce((total, value) => total + value, 0)
+  const byRemainder = exactCents
+    .map((value, index) => ({ index, remainder: value - cents[index]! }))
+    .sort((a, b) => b.remainder - a.remainder || a.index - b.index)
+  for (const { index } of byRemainder) {
+    if (leftover <= 0) break
+    cents[index]! += 1
+    leftover -= 1
+  }
+
+  const rows = input.groups.map((group, index) => ({
+    ...group,
+    allocation_share: shares[index]!,
+    allocated_proforma_usd: cents[index]! / 100
+  }))
+  const allocatedDirect = round(targetCents / 100)
   const sharedResidual = round(input.proformaTotal - allocatedDirect)
+
+  // allocated + residual == total holds by construction, so it cannot be the
+  // only check. Tenant direct usage must also fit inside the billable total
+  // (shares <= 100%), otherwise the GDMS IT residual goes negative and the
+  // export must be blocked. Negative tenant groups (credits) stay allowed and
+  // keep their signed share, as before.
+  const issues: string[] = []
+  const directTotal = input.groups.reduce((total, group) => total + group.billable_direct_usd, 0)
+  if (directTotal > input.billableTotal + 0.01) {
+    issues.push(`Tenant direct usage (${round(directTotal).toFixed(2)} USD) exceeds the billable account total (${round(input.billableTotal).toFixed(2)} USD).`)
+  }
+  const arithmeticReconciled = Math.abs(round(allocatedDirect + sharedResidual - input.proformaTotal)) <= 0.01
   return {
     rows,
     allocatedDirect,
     sharedResidual,
-    reconciled: Math.abs(round(allocatedDirect + sharedResidual - input.proformaTotal)) <= 0.01
+    reconciled: arithmeticReconciled && issues.length === 0,
+    issues
   }
 }
 
-/** Calculate a full calendar month's elapsed runtime from the union of scheduler periods. */
+/**
+ * Calculate a UTC calendar month's elapsed runtime from the union of scheduler
+ * periods. AWS bills by UTC month, so the month window is chosen and bounded in
+ * UTC, while each period's begin/end times are evaluated on the schedule's
+ * local clock (including DST transitions).
+ */
 export function scheduledHoursForMonth(
   schedule: SchedulerSchedule,
   periodRows: SchedulerPeriod[],
   referenceDate: Date = new Date()
 ): ScheduleHours {
   const timezone = schedule.timezone || 'UTC'
-  let current: LocalParts
+  const monthStart = Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth(), 1)
+  const monthEnd = Date.UTC(referenceDate.getUTCFullYear(), referenceDate.getUTCMonth() + 1, 1)
+  const alwaysOnHours = round((monthEnd - monthStart) / HOUR_MS, 4)
+  let firstLocal: LocalParts
+  let lastLocal: LocalParts
   try {
-    current = localParts(referenceDate, timezone)
+    firstLocal = localParts(new Date(monthStart), timezone)
+    lastLocal = localParts(new Date(monthEnd), timezone)
   } catch {
-    return { available: false, hours: null, alwaysOnHours: 0, timezone, reason: 'Unsupported schedule timezone' }
+    return { available: false, hours: null, alwaysOnHours, timezone, reason: 'Unsupported schedule timezone' }
   }
 
-  const monthStartParts: LocalParts = {
-    year: current.year, month: current.month, day: 1, hour: 0, minute: 0, second: 0
-  }
-  const nextMonthDate = new Date(Date.UTC(current.year, current.month, 1))
-  const monthEndParts: LocalParts = {
-    year: nextMonthDate.getUTCFullYear(),
-    month: nextMonthDate.getUTCMonth() + 1,
-    day: 1,
-    hour: 0,
-    minute: 0,
-    second: 0
-  }
-  const monthStart = localDateTimeToUtc(monthStartParts, timezone).getTime()
-  const monthEnd = localDateTimeToUtc(monthEndParts, timezone).getTime()
-  const alwaysOnHours = round((monthEnd - monthStart) / HOUR_MS, 4)
   const periodNames = Array.isArray(schedule.periods) ? schedule.periods : [schedule.periods]
   const periods = new Map(periodRows.map(period => [period.name, period]))
   const selected: Array<{ period: SchedulerPeriod; weekdays: Set<number>; begin: { hour: number; minute: number }; end: { hour: number; minute: number } }> = []
@@ -353,25 +399,26 @@ export function scheduledHoursForMonth(
     selected.push({ period, weekdays, begin, end })
   }
 
-  const daysInMonth = new Date(Date.UTC(current.year, current.month, 0)).getUTCDate()
+  // Walk every local calendar day that can overlap the UTC month: start one
+  // day before the local date of the month start so an overnight period that
+  // began on the previous day contributes its after-midnight hours, and stop
+  // at the local date of the month end. Intervals are clipped to the month.
+  const firstDay: LocalParts = addLocalDays({ ...firstLocal, hour: 0, minute: 0, second: 0 }, -1)
+  const lastDayMs = Date.UTC(lastLocal.year, lastLocal.month - 1, lastLocal.day)
   const intervals: Array<[number, number]> = []
-  for (let day = 1; day <= daysInMonth; day++) {
-    const weekday = new Date(Date.UTC(current.year, current.month - 1, day)).getUTCDay()
+  for (let dayParts = firstDay; Date.UTC(dayParts.year, dayParts.month - 1, dayParts.day) <= lastDayMs; dayParts = addLocalDays(dayParts, 1)) {
+    const weekday = new Date(Date.UTC(dayParts.year, dayParts.month - 1, dayParts.day)).getUTCDay()
     for (const entry of selected) {
       if (!entry.weekdays.has(weekday)) continue
       let startParts: LocalParts = {
-        year: current.year,
-        month: current.month,
-        day,
+        ...dayParts,
         hour: entry.begin.hour === 24 ? 0 : entry.begin.hour,
         minute: entry.begin.minute,
         second: 0
       }
       if (entry.begin.hour === 24) startParts = addLocalDays(startParts, 1)
       let endParts: LocalParts = {
-        year: current.year,
-        month: current.month,
-        day,
+        ...dayParts,
         hour: entry.end.hour === 24 ? 0 : entry.end.hour,
         minute: entry.end.minute,
         second: 0
@@ -384,7 +431,6 @@ export function scheduledHoursForMonth(
       if (end > start) intervals.push([start, end])
     }
   }
-
   intervals.sort((a, b) => a[0] - b[0])
   const merged: Array<[number, number]> = []
   for (const interval of intervals) {
@@ -674,6 +720,11 @@ export function mergeVmaasInstanceActuals(servers: VmaasServerCost[], actuals: V
 }
 
 async function buildReport(referenceDate = new Date(), allocationMonth?: string): Promise<VmaasCostReport> {
+  // Row projections must describe the same month as the row actuals, so the
+  // schedule and 24/7 hours use the selected month rather than "now". The MTD
+  // cards (loadActual) stay on the current month by design.
+  const reportingRange = reportingMonthRange(allocationMonth, referenceDate)
+  const projectionDate = reportingRange.closed ? new Date(`${reportingRange.start}T00:00:00Z`) : referenceDate
   const [instances, teams, tenants, schedulerRows, billable, proforma, allocationInput, instanceActuals] = await Promise.all([
     loadInstances(),
     scanTable(TEAM_TABLE),
@@ -696,10 +747,10 @@ async function buildReport(referenceDate = new Date(), allocationMonth?: string)
     const scheduleName = tags.Schedule || ''
     const schedule = scheduleName ? scheduleMap.get(scheduleName) : null
     const scheduleHours = schedule
-      ? scheduledHoursForMonth(schedule, periods, referenceDate)
+      ? scheduledHoursForMonth(schedule, periods, projectionDate)
       : scheduleName
-        ? { available: false, hours: null, alwaysOnHours: scheduledHoursForMonth({ name: 'always', periods: [], timezone: 'UTC' }, [], referenceDate).alwaysOnHours, timezone: 'UTC', reason: 'Schedule definition not found' }
-        : scheduledHoursForMonth({ name: 'always', periods: [], timezone: 'UTC' }, [], referenceDate)
+        ? { available: false, hours: null, alwaysOnHours: scheduledHoursForMonth({ name: 'always', periods: [], timezone: 'UTC' }, [], projectionDate).alwaysOnHours, timezone: 'UTC', reason: 'Schedule definition not found' }
+        : scheduledHoursForMonth({ name: 'always', periods: [], timezone: 'UTC' }, [], projectionDate)
     if (!scheduleName) scheduleHours.hours = scheduleHours.alwaysOnHours
 
     const compute = instance.InstanceType
@@ -778,6 +829,7 @@ async function buildReport(referenceDate = new Date(), allocationMonth?: string)
       proformaTotal: allocationInput.proformaTotal,
       groups: allocationInput.groups
     })
+    allocationIssues.push(...calculated.issues)
     const allocationRows: VmaasAllocationRow[] = calculated.rows.map(row => {
       const tenant = tenantMap.get(row.tenant_id) || {}
       const config = typeof tenant.config === 'string' ? JSON.parse(tenant.config) : (tenant.config || {})
@@ -800,7 +852,7 @@ async function buildReport(referenceDate = new Date(), allocationMonth?: string)
       }
     })
     allocation = {
-      status: allocationIssues.some(issue => /missing TenantID|no team|does not match|multiple CostCenter|no registered cost manager/.test(issue)) ? 'unavailable' : 'available',
+      status: !calculated.reconciled || allocationIssues.some(issue => /missing TenantID|no team|does not match|multiple CostCenter|no registered cost manager/.test(issue)) ? 'unavailable' : 'available',
       month: { start: allocationInput.range.start, end: allocationInput.range.end, data_through: allocationInput.dataThrough },
       billable_total_usd: round(allocationInput.billableTotal),
       proforma_total_usd: round(allocationInput.proformaTotal),
@@ -838,13 +890,27 @@ async function buildReport(referenceDate = new Date(), allocationMonth?: string)
       delayed: true,
       available: Boolean(billable || proforma)
     },
-    projections: aggregateVmaasProjections(servers),
+    projections: { month: projectionDate.toISOString().slice(0, 7), ...aggregateVmaasProjections(servers) },
     servers,
     allocation
   }
 }
 
+/**
+ * Validate a requested report month up front so a malformed or future month is
+ * a 400 for the caller instead of an unhandled error (500) inside the build.
+ */
+export function assertValidVmaasMonth(month: string | undefined, referenceDate = new Date()): void {
+  if (!month) return
+  try {
+    reportingMonthRange(month, referenceDate)
+  } catch (error) {
+    throw createError({ statusCode: 400, statusMessage: error instanceof Error ? error.message : 'Invalid VMaaS report month' })
+  }
+}
+
 export async function getVmaasCostReport(month?: string): Promise<VmaasCostReport> {
+  assertValidVmaasMonth(month)
   // The default report mixes current-month actuals with the last closed month's
   // allocation, so it must not share a key with an explicit closed month.
   const cacheMonth = month || `latest:${reportingMonthRange().start.slice(0, 7)}`

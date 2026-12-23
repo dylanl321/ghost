@@ -9,11 +9,13 @@
 
 import { defineEventHandler, getQuery, setResponseHeaders, send } from 'h3'
 import { requirePermission } from '../../utils/user-roles'
-import { errors } from '../../utils/api-response'
+import { errors, sendApiError } from '../../utils/api-response'
 import { getItem } from '../../utils/dynamodb'
 import { getDynamoDBConfig } from '../../lib/dynamodb-config'
 import { ALLOWED_DEPARTMENTS, computeBudgetVsActual, type AllowedDepartment } from '../../utils/budget-vs-actual'
 import { logger } from '../../utils/logger'
+import { utcMonthKey } from '../../../shared/utils/budget-utils'
+import { parseReportYear } from '../../utils/cost-query-params'
 import ExcelJS from 'exceljs'
 import JSZip from 'jszip'
 
@@ -226,7 +228,9 @@ export default defineEventHandler(async (event) => {
     await requirePermission(event, 'costs.budget_vs_actual')
 
     const query = getQuery(event)
-    const year = parseInt(query.year as string) || new Date().getFullYear()
+    const yearParam = parseReportYear(query.year)
+    if (yearParam.error !== undefined) return errors.badRequest(event, yearParam.error)
+    const year = yearParam.value
     const requestedDepartment = String(query.department || '').trim().toUpperCase()
     if (requestedDepartment && !ALLOWED_DEPARTMENTS.includes(requestedDepartment as AllowedDepartment)) {
       return errors.badRequest(event, `Department must be one of: ${ALLOWED_DEPARTMENTS.join(', ')}`)
@@ -261,7 +265,7 @@ export default defineEventHandler(async (event) => {
     // YTD totals as the page shows them: plan overrides win over the computed
     // budget, months after the current one are excluded, and the difference
     // between the department total and its categories is folded into GDMS Cloud.
-    const ytdCutoff = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`
+    const ytdCutoff = utcMonthKey(now)
     const deptResults = report.departments.map((dept) => {
       const overrides = planOverrides[dept.department] || {}
       const ytdMonths = dept.monthly.filter(m => m.month <= ytdCutoff)
@@ -511,15 +515,20 @@ export default defineEventHandler(async (event) => {
 
     setResponseHeaders(event, {
       'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-      'Content-Disposition': `attachment; filename="${requestedDepartment || 'GDMS'}-AWS-Forecast-Review-${year}.xlsx"`,
-      ['Content-' + 'Disposition']: `attachment; filename=${requestedDepartment || 'GDMS'}-AWS-Forecast-Review-${year}-${year + 1}.xlsx`,
+      'Content-Disposition': `attachment; filename="${requestedDepartment || 'GDMS'}-AWS-Forecast-Review-${year}-${year + 1}.xlsx"`,
       'Content-Length': String(finalBuffer.byteLength),
     })
     return send(event, finalBuffer, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
 
   } catch (err: any) {
+    // Keep the status of HTTP errors (e.g. the 403 from requirePermission) and
+    // never send the stack trace to the client.
+    const statusCode = Number(err?.statusCode)
+    if (statusCode >= 400 && statusCode < 500) {
+      const code = statusCode === 401 ? 'UNAUTHORIZED' : statusCode === 403 ? 'FORBIDDEN' : statusCode === 404 ? 'NOT_FOUND' : 'BAD_REQUEST'
+      return sendApiError(event, code, err?.statusMessage || err?.message || 'Request failed', statusCode)
+    }
     logger.error('[BudgetVsActualExport] Error:', { message: err?.message, stack: err?.stack })
-    setResponseHeaders(event, { 'Content-Type': 'application/json' })
-    return send(event, JSON.stringify({ error: err?.message || String(err), stack: err?.stack }), 'application/json')
+    return errors.serverError(event, `Failed to build the Budget vs Actual export: ${err?.message || String(err)}`)
   }
 })

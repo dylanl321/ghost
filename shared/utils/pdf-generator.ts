@@ -7,6 +7,7 @@
 import type { DataExportConfig, ExportResult, SheetConfig } from '#shared/types/export'
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
+import { formatNumber } from './export/format'
 
 /**
  * Environment-specific hooks for AI and HTML rendering
@@ -42,25 +43,23 @@ function generateFilename(base: string, format: string): string {
 /**
  * Format cell value based on column configuration
  */
-function formatCellValue(value: any, column?: any, formatting?: any): string {
+export function formatCellValue(value: any, column?: any, formatting?: any): string {
   if (value === null || value === undefined) return ''
 
-  if (column?.format === 'currency') {
+  // Numbers use the same formatting as the CSV/XLSX exports ("-$1,234.56").
+  // `??` keeps an explicit `decimals: 0`.
+  if (column?.format === 'currency' || column?.format === 'percentage' || column?.format === 'number') {
     const num = typeof value === 'number' ? value : parseFloat(value)
     if (isNaN(num)) return value.toString()
-    return `$${num.toFixed(column.decimals || 2)}`
-  }
-
-  if (column?.format === 'percentage') {
-    const num = typeof value === 'number' ? value : parseFloat(value)
-    if (isNaN(num)) return value.toString()
-    return `${num.toFixed(column.decimals || 1)}%`
-  }
-
-  if (column?.format === 'number') {
-    const num = typeof value === 'number' ? value : parseFloat(value)
-    if (isNaN(num)) return value.toString()
-    return num.toFixed(column.decimals || 0)
+    if (column.format === 'currency') {
+      const formatted = formatNumber(num, column.decimals ?? 2, formatting?.numberFormat)
+      const symbol = formatting?.numberFormat?.currencySymbol || '$'
+      return formatted.startsWith('-') ? `-${symbol}${formatted.slice(1)}` : `${symbol}${formatted}`
+    }
+    if (column.format === 'percentage') {
+      return `${formatNumber(num, column.decimals ?? 1, formatting?.numberFormat)}%`
+    }
+    return formatNumber(num, column.decimals ?? 0, formatting?.numberFormat)
   }
 
   return value.toString()
@@ -321,12 +320,13 @@ function createExecutiveSummary(pdf: any, config: DataExportConfig): void {
   // Helper to format currency
   const formatCurrency = (value: number | undefined): string => {
     if (value === undefined || value === null) return 'N/A'
-    if (Math.abs(value) >= 1e6) {
-      return `$${(value / 1e6).toFixed(2)}M`
-    } else if (Math.abs(value) >= 1e3) {
-      return `$${(value / 1e3).toFixed(1)}K`
-    }
-    return `$${value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+    // Sign goes before the symbol ("-$1.5K"); units are picked from the rounded figure
+    const abs = Math.abs(value)
+    let body: string
+    if (Number((abs / 1e3).toFixed(1)) >= 1e3) body = `${(abs / 1e6).toFixed(2)}M`
+    else if (Number(abs.toFixed(2)) >= 1e3) body = `${(abs / 1e3).toFixed(1)}K`
+    else body = formatNumber(abs, 2)
+    return `${value < 0 && /[1-9]/.test(body) ? '-' : ''}$${body}`
   }
 
   // Helper to get trend status

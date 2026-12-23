@@ -10,16 +10,19 @@ export interface ProformaBillableData {
   accountName: string
   lob: string
   department: string
-  // 2025 data (actuals)
-  billable2025: number
-  proforma2025: number
-  savings2025: number
-  savingsPercent2025: number
-  // 2026 data (forecast)
-  billable2026: number
-  proforma2026: number
-  savings2026: number
-  savingsPercent2026: number
+  // Years covered, so export headers follow the data instead of the calendar
+  historicalYear: number
+  forecastYear: number
+  // Historical year (actuals)
+  billableHistorical: number
+  proformaHistorical: number
+  savingsHistorical: number
+  savingsPercentHistorical: number // 12.5 = 12.5%
+  // Forecast year (actuals to date + forecast for the rest of the year)
+  billableForecast: number
+  proformaForecast: number
+  savingsForecast: number
+  savingsPercentForecast: number // 12.5 = 12.5%
   // Monthly breakdowns
   monthlyData: {
     month: string // Format: YYYY-MM
@@ -57,40 +60,45 @@ export function useProformaBillableExport() {
       })
 
       const apiData = (response as any)?.data || response
+      // Years the API actually used (it applies the same defaults)
+      const resolvedHistoricalYear = Number(apiData?.metadata?.historicalYear) || historicalYear
+      const resolvedForecastYear = Number(apiData?.metadata?.forecastYear) || forecastYear
+      // The API keys months as YYYY-MM-01; normalise to YYYY-MM
+      const monthKey = (month: string) => String(month).slice(0, 7)
 
       // Transform API response to ProformaBillableData format
       const transformedData: ProformaBillableData[] = apiData.accounts.map((account: any) => {
         // Combine monthly data from historical and forecast
         const monthlyDataMap = new Map<string, { billable: number; proforma: number }>()
 
-        // Add historical monthly data (2025)
+        // Add historical monthly data
         account.historical.billable.monthlyBreakdown.forEach((m: any) => {
-          if (!monthlyDataMap.has(m.month)) {
-            monthlyDataMap.set(m.month, { billable: 0, proforma: 0 })
+          if (!monthlyDataMap.has(monthKey(m.month))) {
+            monthlyDataMap.set(monthKey(m.month), { billable: 0, proforma: 0 })
           }
-          monthlyDataMap.get(m.month)!.billable = m.cost
+          monthlyDataMap.get(monthKey(m.month))!.billable = m.cost
         })
 
         account.historical.proforma.monthlyBreakdown.forEach((m: any) => {
-          if (!monthlyDataMap.has(m.month)) {
-            monthlyDataMap.set(m.month, { billable: 0, proforma: 0 })
+          if (!monthlyDataMap.has(monthKey(m.month))) {
+            monthlyDataMap.set(monthKey(m.month), { billable: 0, proforma: 0 })
           }
-          monthlyDataMap.get(m.month)!.proforma = m.cost
+          monthlyDataMap.get(monthKey(m.month))!.proforma = m.cost
         })
 
-        // Add forecast monthly data (2026)
+        // Add forecast-year monthly data
         account.forecast.billable.monthlyBreakdown.forEach((m: any) => {
-          if (!monthlyDataMap.has(m.month)) {
-            monthlyDataMap.set(m.month, { billable: 0, proforma: 0 })
+          if (!monthlyDataMap.has(monthKey(m.month))) {
+            monthlyDataMap.set(monthKey(m.month), { billable: 0, proforma: 0 })
           }
-          monthlyDataMap.get(m.month)!.billable = m.cost
+          monthlyDataMap.get(monthKey(m.month))!.billable = m.cost
         })
 
         account.forecast.proforma.monthlyBreakdown.forEach((m: any) => {
-          if (!monthlyDataMap.has(m.month)) {
-            monthlyDataMap.set(m.month, { billable: 0, proforma: 0 })
+          if (!monthlyDataMap.has(monthKey(m.month))) {
+            monthlyDataMap.set(monthKey(m.month), { billable: 0, proforma: 0 })
           }
-          monthlyDataMap.get(m.month)!.proforma = m.cost
+          monthlyDataMap.get(monthKey(m.month))!.proforma = m.cost
         })
 
         // Convert to array and calculate savings
@@ -111,14 +119,16 @@ export function useProformaBillableExport() {
           accountName: account.accountName,
           lob: account.lob,
           department: account.department,
-          billable2025: account.historical.billable.yearTotal,
-          proforma2025: account.historical.proforma.yearTotal,
-          savings2025: account.historical.savings.yearTotal,
-          savingsPercent2025: account.historical.savings.savingsPercent,
-          billable2026: account.forecast.billable.yearTotal,
-          proforma2026: account.forecast.proforma.yearTotal,
-          savings2026: account.forecast.savings.yearTotal,
-          savingsPercent2026: account.forecast.savings.savingsPercent,
+          historicalYear: resolvedHistoricalYear,
+          forecastYear: resolvedForecastYear,
+          billableHistorical: account.historical.billable.yearTotal,
+          proformaHistorical: account.historical.proforma.yearTotal,
+          savingsHistorical: account.historical.savings.yearTotal,
+          savingsPercentHistorical: account.historical.savings.savingsPercent,
+          billableForecast: account.forecast.billable.yearTotal,
+          proformaForecast: account.forecast.proforma.yearTotal,
+          savingsForecast: account.forecast.savings.yearTotal,
+          savingsPercentForecast: account.forecast.savings.savingsPercent,
           monthlyData
         }
       })

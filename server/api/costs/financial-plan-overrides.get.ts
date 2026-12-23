@@ -19,15 +19,19 @@ import { handleAsync, sendSuccess, errors } from '../../utils/api-response'
 import { requirePermission } from '../../utils/user-roles'
 import { getItem } from '../../utils/dynamodb'
 import { getDynamoDBConfig } from '../../lib/dynamodb-config'
+import { ALLOWED_DEPARTMENTS, type AllowedDepartment } from '../../utils/budget-vs-actual'
 
 export default defineEventHandler(handleAsync(async (event) => {
   await requirePermission(event, 'costs.budget_vs_actual')
 
   const query = getQuery(event)
   const department = (query.department as string)?.trim().toUpperCase()
-  const year = parseInt(query.year as string) || new Date().getFullYear()
+  const year = parseInt(query.year as string) || new Date().getUTCFullYear()
 
   if (!department) return errors.badRequest(event, 'department is required')
+  if (!ALLOWED_DEPARTMENTS.includes(department as AllowedDepartment)) {
+    return errors.badRequest(event, `Department must be one of: ${ALLOWED_DEPARTMENTS.join(', ')}`)
+  }
 
   const config = await getDynamoDBConfig()
   const { tableName, environment, accountId } = config.financialPlanOverrides

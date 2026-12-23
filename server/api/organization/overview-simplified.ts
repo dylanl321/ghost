@@ -46,7 +46,7 @@ registerEndpoint('/api/organization/overview-simplified', 'GET', {
                   activeAccounts: { type: 'integer' },
                   suspendedAccounts: { type: 'integer' },
                   monthToDateTotal: { type: 'number' },
-                  forecastedTotal: { type: 'number' },
+                  forecastedTotal: { type: 'number', description: 'AWS forecast for the rest of the current month (today through month end); add monthToDateTotal for the month-end projection' },
                   previousMonthTotal: { type: 'number' },
                   previousMonthToDateTotal: { type: 'number' },
                   topAccounts: {
@@ -171,12 +171,12 @@ async function getBudgetHealth(costClient: CostExplorerClient, startOfMonth: str
 
     // Get daily costs (excluding day 1 to avoid savings plan pre-allocation)
     const now = new Date();
-    const currentDay = now.getDate();
-    const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+    const currentDay = now.getUTCDate();
+    const daysInMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
 
     // Get daily data from day 2 onwards
-    const year = now.getFullYear();
-    const month = now.getMonth();
+    const year = now.getUTCFullYear();
+    const month = now.getUTCMonth();
     const day2Start = buildPaddedDate(year, month, 2);
     const tomorrow = buildPaddedDate(year, month, currentDay + 1);
 
@@ -301,12 +301,13 @@ function dailySeries(results: any): DailyCost[] {
 
 // month as 0–11, day as 1–31
 function buildPaddedDate(year: number, month: number, day: number) {
-  // JS Date auto-rolls months and days (e.g., month 12 (0-index) → Jan next year)
-  const date = new Date(year, month, day);
+  // Date.UTC auto-rolls months and days (e.g., month 12 (0-index) → Jan next year). All
+  // boundaries are UTC to match Cost Explorer, whatever the server time zone.
+  const date = new Date(Date.UTC(year, month, day));
 
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
+  const y = date.getUTCFullYear();
+  const m = String(date.getUTCMonth() + 1).padStart(2, "0");
+  const d = String(date.getUTCDate()).padStart(2, "0");
 
   return `${y}-${m}-${d}`;
 }
@@ -316,9 +317,9 @@ const MAX_DAYS = 366
 
 async function getOverview(useProforma: boolean = false, days: number = 14) {
   const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth(); // 0-index
-  const today = now.getDate(); // 1-index
+  const year = now.getUTCFullYear();
+  const month = now.getUTCMonth(); // 0-index
+  const today = now.getUTCDate(); // 1-index
 
   const proformaAccountId = process.env.AWS_PROFORMA_ACCOUNT_ID || '253821132832'
 
@@ -330,10 +331,10 @@ async function getOverview(useProforma: boolean = false, days: number = 14) {
   const forecastEnd = endOfMonth; // Forecast to end of current month
 
   // Previous month
-  const startOfPrevMonth = new Date(year, month - 1, 1);
-  const prevYear = startOfPrevMonth.getFullYear();
-  const prevMonthNum = startOfPrevMonth.getMonth(); // 0-index
-  const prevMonthDays = new Date(prevYear, prevMonthNum + 1, 0).getDate(); // Date with '0' as day will go to the last day of previous month
+  const startOfPrevMonth = new Date(Date.UTC(year, month - 1, 1));
+  const prevYear = startOfPrevMonth.getUTCFullYear();
+  const prevMonthNum = startOfPrevMonth.getUTCMonth(); // 0-index
+  const prevMonthDays = new Date(Date.UTC(prevYear, prevMonthNum + 1, 0)).getUTCDate(); // Date with '0' as day will go to the last day of previous month
 
   const prevStart = buildPaddedDate(prevYear, prevMonthNum, 1);
   const prevMTDEnd = buildPaddedDate(prevYear, prevMonthNum, Math.min(today, prevMonthDays) + 1); // Handle edge case where we are on 30th day of current month, but <30 days in previous month
@@ -342,8 +343,8 @@ async function getOverview(useProforma: boolean = false, days: number = 14) {
   const dailyEnd = buildPaddedDate(year, month, today) // exclusive
 
   const tempStart = new Date(now);
-  tempStart.setDate(tempStart.getDate() - days); // Go back N days to get the start date
-  const dailyStart = buildPaddedDate(tempStart.getFullYear(), tempStart.getMonth(), tempStart.getDate());
+  tempStart.setUTCDate(tempStart.getUTCDate() - days); // Go back N days to get the start date
+  const dailyStart = buildPaddedDate(tempStart.getUTCFullYear(), tempStart.getUTCMonth(), tempStart.getUTCDate());
 
   logger.info(`Running queries with values: startOfMonth=${startOfMonth},
     endOfMonth=${endOfMonth}, forecastStart=${forecastStart}, forecastEnd=${forecastEnd},

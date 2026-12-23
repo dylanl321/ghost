@@ -21,12 +21,13 @@ import { getCostAndUsage, getProformaCosts, getMonthOverMonthChange, detectCostA
 import { sendSuccess, errors, handleAsync } from '../../utils/api-response'
 import { registerEndpoint } from '../../plugins/swagger'
 import { getAllAccountsUnified } from '../../utils/accounts-consolidated'
-import { parseAndValidateAccountFilters, getAccountIdsFromCriteria } from '../../utils/account-filters'
+import { parseAndValidateAccountFilters, getAccountIdsFromCriteria, hasActiveFilters } from '../../utils/account-filters'
+import { parseCostEnvironment, parseCostGranularity, parseCostGroupBy } from '../../utils/cost-query-params'
 import { getAccountScopeCacheKey } from '../../utils/cache-keys'
 import { costCache, accountCache, CacheTags } from '../../utils/cache-manager'
 import { validateDateParams, getRecommendedGranularity, type RelativePeriod } from '../../utils/date-helpers'
 import { logger } from '../../utils/logger'
-import { getPeriodBudget } from '../../../shared/utils/budget-utils'
+import { getCurrentPeriodBudget, getPeriodBudget } from '../../../shared/utils/budget-utils'
 import type { CostDataset } from '../../../shared/types/cost-domain'
 
 // Register OpenAPI documentation
@@ -309,9 +310,14 @@ export default defineEventHandler(handleAsync(async (event) => {
   
   // Extract and set defaults for analysis parameters
   const { startDate, endDate } = dateRange
-  const granularity = (query.granularity as 'DAILY' | 'MONTHLY') || getRecommendedGranularity(startDate, endDate)
-  const groupByDimension = (query.groupBy as string) || 'LINKED_ACCOUNT'
-  const environment = (query.environment as 'commercial' | 'govcloud') || 'commercial'
+  const environmentParam = parseCostEnvironment(query.environment)
+  const granularityParam = parseCostGranularity(query.granularity)
+  const groupByParam = parseCostGroupBy(query.groupBy)
+  const paramError = environmentParam.error || granularityParam.error || groupByParam.error
+  if (paramError) return errors.badRequest(event, paramError)
+  const granularity = granularityParam.value || getRecommendedGranularity(startDate, endDate)
+  const groupByDimension = groupByParam.value || 'LINKED_ACCOUNT'
+  const environment = environmentParam.value!
   
   // PROFORMA FLAG: Determines which cost data source to use
   // - false: Master account (raw AWS billing data)
@@ -396,7 +402,7 @@ export default defineEventHandler(handleAsync(async (event) => {
   
   // Get filtered account IDs only if specific filters are provided
   // Do NOT filter for decommissioned status alone - Cost Explorer handles that naturally
-  const filteredAccountIds = (accountFilters.accountIds || accountFilters.linesOfBusiness || accountFilters.departments)
+  const filteredAccountIds = hasActiveFilters(accountFilters)
     ? await getAccountIdsFromCriteria(accountFilters)
     : undefined
   
@@ -596,9 +602,11 @@ export default defineEventHandler(handleAsync(async (event) => {
     // Step 2: Compare aggregated costs with budgets for each account
     accountCosts.forEach((actualCost, accountId) => {
       const account = accountMap.get(accountId)
-      const periodBudget = getPeriodBudget(account, startDate, endDate, {
-        includeFullCurrentMonth: ['thisMonth', 'thisQuarter', 'thisYear', 'ytd'].includes(String(query.period || ''))
-      })
+      // Current periods count the whole current month as budget (also on the 1st,
+      // when the CE range excludes it) and prorate pace through yesterday.
+      const periodBudget = ['thisMonth', 'thisQuarter', 'thisYear', 'ytd'].includes(String(query.period || ''))
+        ? getCurrentPeriodBudget(account, startDate, endDate)
+        : getPeriodBudget(account, startDate, endDate)
       const budgetedCost = periodBudget.periodBudget || 0
       const paceBudget = periodBudget.paceToDateBudget
       totalBudget += budgetedCost

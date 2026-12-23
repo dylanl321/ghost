@@ -1,4 +1,4 @@
-import { ref, computed, type Ref } from 'vue'
+import { ref, computed, watch, type Ref } from 'vue'
 import type { DataMode } from '~/types/costs'
 
 export type ComparisonPeriod = 'lastYear' | 'ytd' | 'thisMonth' | 'lastMonth' | 'last12months'
@@ -95,7 +95,12 @@ export function useCostComparison(selectedAccounts?: Ref<string[]>, mode?: Ref<D
     }
   }
 
+  // A newer fetch supersedes an older one still in flight, so a slow response for the
+  // previous selection or mode never overwrites the current numbers.
+  let generation = 0
+
   const fetchComparison = async () => {
+    const current = ++generation
     // Fetch both periods concurrently
     loadingA.value = true
     loadingB.value = true
@@ -106,6 +111,8 @@ export function useCostComparison(selectedAccounts?: Ref<string[]>, mode?: Ref<D
       fetchPeriod(selectedPeriodA.value),
       fetchPeriod(selectedPeriodB.value)
     ])
+
+    if (current !== generation) return
 
     loadingA.value = false
     loadingB.value = false
@@ -121,6 +128,17 @@ export function useCostComparison(selectedAccounts?: Ref<string[]>, mode?: Ref<D
     } else {
       errorB.value = (resultB.reason as Error)?.message ?? 'Failed to load period B'
     }
+  }
+
+  // Refetch when the account selection or billing mode changes; the initial load is
+  // left to the caller (onMounted), so this does not double-fetch on mount.
+  if (selectedAccounts || mode) {
+    watch(
+      () => [selectedAccounts?.value.join(',') ?? '', mode?.value ?? ''],
+      (next, previous) => {
+        if (next[0] !== previous[0] || next[1] !== previous[1]) fetchComparison()
+      }
+    )
   }
 
   // Compute deltas: how period B compares to period A (B - A)

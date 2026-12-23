@@ -515,8 +515,22 @@
         </table>
       </div>
 
+      <!-- Load error (the composable keeps the message; it was never shown before) -->
+      <div v-if="error && !isLoading" class="p-8 text-center">
+        <UIcon name="i-heroicons-exclamation-triangle" class="w-12 h-12 text-red-500 mx-auto mb-4" />
+        <h3 class="text-lg font-medium text-gray-900 dark:text-gray-300 mb-2">Could not load forecast data</h3>
+        <p class="text-gray-600 dark:text-gray-400 mb-4">{{ error }}</p>
+        <UButton size="sm" color="neutral" variant="soft" icon="i-heroicons-arrow-path" @click="refreshData">Retry</UButton>
+      </div>
+
+      <!-- Loading State -->
+      <div v-else-if="isLoading && filteredData.length === 0" class="p-8 text-center">
+        <UIcon name="i-heroicons-arrow-path" class="w-8 h-8 text-gray-500 mx-auto mb-4 animate-spin" />
+        <p class="text-gray-600 dark:text-gray-400">Loading forecast data…</p>
+      </div>
+
       <!-- Empty State -->
-      <div v-if="filteredData.length === 0" class="p-8 text-center">
+      <div v-else-if="filteredData.length === 0" class="p-8 text-center">
         <UIcon name="i-heroicons-document-text" class="w-12 h-12 text-gray-500 mx-auto mb-4" />
         <h3 class="text-lg font-medium text-gray-900 dark:text-gray-300 mb-2">No forecast data found</h3>
         <p class="text-gray-600 dark:text-gray-400">Upload an Excel file to get started</p>
@@ -783,15 +797,19 @@ const filteredData = computed(() => {
     )
   }
   
-  if (filters.value.minAmount !== null) {
+  // undefined (initial / cleared) or '' (emptied number input) means no bound; comparing
+  // against undefined filtered out every row.
+  const minAmount = filters.value.minAmount as unknown
+  const maxAmount = filters.value.maxAmount as unknown
+  if (typeof minAmount === 'number' && Number.isFinite(minAmount)) {
     data = data.filter(item => 
-      (item.totalAmount || 0) >= filters.value.minAmount!
+      (item.totalAmount || 0) >= minAmount
     )
   }
   
-  if (filters.value.maxAmount !== null) {
+  if (typeof maxAmount === 'number' && Number.isFinite(maxAmount)) {
     data = data.filter(item => 
-      (item.totalAmount || 0) <= filters.value.maxAmount!
+      (item.totalAmount || 0) <= maxAmount
     )
   }
   
@@ -1137,8 +1155,14 @@ watch([groupBy, viewMode, sortColumn, sortDirection, filters], () => {
 }, { deep: true })
 
 // Refresh data
+// fetchForecastData records the failure in `error` (shown in the table) and rethrows;
+// callers here don't need the rejection.
 const refreshData = async () => {
-  await fetchForecastData()
+  try {
+    await fetchForecastData()
+  } catch {
+    // already surfaced through `error`
+  }
 }
 
 // Clear all data
@@ -1323,13 +1347,14 @@ const handleMouseLeave = (e: MouseEvent) => {
 // Load forecast data on mount
 onMounted(async () => {
   loadFromURL()
-  await fetchForecastData()
-  
-  // Set up drag scrolling listeners
-  // Use document-level events for better tracking
+
+  // Set up drag scrolling listeners before loading: a failed fetch rethrows and
+  // would otherwise skip them. Use document-level events for better tracking
   document.addEventListener('mousedown', handleMouseDown)
   document.addEventListener('mousemove', handleMouseMove)
   document.addEventListener('mouseup', handleMouseUp)
+
+  await refreshData()
 })
 
 // Cleanup event listeners

@@ -11,7 +11,7 @@
       </div>
       <div class="flex flex-wrap items-end gap-2">
         <label class="text-xs font-medium text-gray-600 dark:text-gray-400">Allocated month
-          <input v-model="allocationMonth" type="month" class="mt-1 block rounded border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900">
+          <input v-model="allocationMonth" type="month" :max="currentMonth" class="mt-1 block rounded border border-gray-300 bg-white px-2 py-1.5 text-sm dark:border-gray-700 dark:bg-gray-900">
         </label>
         <UButton icon="i-heroicons-arrow-path" color="neutral" variant="soft" :loading="pending" @click="refresh()">Refresh</UButton>
       </div>
@@ -62,8 +62,8 @@
             <p class="text-sm text-gray-500 dark:text-gray-400">Closed-month direct usage allocated from the account pro forma total</p>
           </div>
           <div v-if="report.allocation.status === 'available'" class="flex gap-2">
-            <UButton :to="exportUrl('csv')" icon="i-heroicons-arrow-down-tray" color="neutral" variant="soft">CSV</UButton>
-            <UButton :to="exportUrl('xlsx')" icon="i-heroicons-table-cells" color="neutral" variant="soft">XLSX</UButton>
+            <UButton :to="exportUrl('csv')" external download icon="i-heroicons-arrow-down-tray" color="neutral" variant="soft">CSV</UButton>
+            <UButton :to="exportUrl('xlsx')" external download icon="i-heroicons-table-cells" color="neutral" variant="soft">XLSX</UButton>
           </div>
         </header>
         <UAlert
@@ -134,8 +134,8 @@
                   <th class="px-3 py-2 font-medium">Schedule</th>
                   <th class="px-3 py-2 text-right font-medium">Month actual</th>
                   <th class="px-3 py-2 text-right font-medium">Hourly</th>
-                  <th class="px-3 py-2 text-right font-medium">Scheduled month</th>
-                  <th class="px-4 py-2 text-right font-medium">24/7 month</th>
+                  <th class="px-3 py-2 text-right font-medium">Scheduled {{ report?.projections?.month ?? 'month' }}</th>
+                  <th class="px-4 py-2 text-right font-medium">24/7 {{ report?.projections?.month ?? 'month' }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
@@ -163,7 +163,7 @@
       </section>
 
       <p class="text-xs leading-5 text-gray-500 dark:text-gray-400">
-        Month actual is Cost Explorer NetUnblendedCost for the selected month, including servers that ran only part of the month. Scheduled and 24/7 columns are on-demand projections for the current fleet. AWS actuals are delayed.
+        Month actual is Cost Explorer NetUnblendedCost for the selected month, including servers that ran only part of the month. Scheduled and 24/7 columns are on-demand projections of the current fleet over the hours of {{ report.projections.month }} (UTC). AWS actuals are delayed.
       </p>
     </template>
   </div>
@@ -193,7 +193,7 @@ interface CostReport {
   generated_at: string
   month: { data_through: string | null }
   actuals: { billable_mtd_usd: number | null; proforma_mtd_usd: number | null }
-  projections: { scheduled_monthly_usd: number; always_on_monthly_usd: number; schedule_savings_usd: number; actual_month_usd: number; unavailable_server_count: number }
+  projections: { month: string; scheduled_monthly_usd: number; always_on_monthly_usd: number; schedule_savings_usd: number; actual_month_usd: number; unavailable_server_count: number }
   servers: ServerCost[]
   allocation: {
     status: 'available' | 'pending' | 'unavailable'
@@ -210,6 +210,7 @@ interface CostReport {
 
 const requestHeaders = useRequestHeaders(['cookie', 'authorization'])
 const now = new Date()
+const currentMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)).toISOString().slice(0, 7)
 const allocationMonth = ref(new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1)).toISOString().slice(0, 7))
 const { data, pending, error, refresh } = await useFetch<{ data: CostReport }>('/api/integrations/vmaas/costs', {
   headers: requestHeaders,
@@ -244,14 +245,14 @@ const summaryMetrics = computed(() => [
   { label: 'Billable MTD', value: report.value?.actuals.billable_mtd_usd ?? null, note: 'Delayed AWS actual', icon: 'i-heroicons-receipt-percent' },
   { label: 'Pro forma MTD', value: report.value?.actuals.proforma_mtd_usd ?? null, note: 'Delayed allocated actual', icon: 'i-heroicons-scale' },
   { label: 'Server month actuals', value: report.value?.projections.actual_month_usd ?? null, note: 'Tagged instance usage', icon: 'i-heroicons-server' },
-  { label: 'Scheduled month', value: report.value?.projections.scheduled_monthly_usd ?? null, note: 'Current schedules', icon: 'i-heroicons-clock' },
+  { label: 'Scheduled month', value: report.value?.projections.scheduled_monthly_usd ?? null, note: `Current schedules over ${report.value?.projections.month ?? 'the selected month'}`, icon: 'i-heroicons-clock' },
   { label: 'Projected savings', value: report.value?.projections.schedule_savings_usd ?? null, note: `Compared with ${money(report.value?.projections.always_on_monthly_usd ?? null)} always on`, icon: 'i-heroicons-arrow-trending-down' }
 ])
 
 const actualsNote = computed(() => {
   const through = report.value?.month.data_through ? ` through ${report.value.month.data_through}` : ''
   const unavailable = report.value?.projections.unavailable_server_count || 0
-  return `AWS actuals are delayed${through}. Server charges use Cost Explorer for the selected month, including instances that are no longer running. Schedule and 24/7 columns remain current-fleet projections.${unavailable ? ` ${unavailable} server estimate${unavailable === 1 ? ' is' : 's are'} unavailable because a schedule or price could not be interpreted safely.` : ''}`
+  return `AWS actuals are delayed${through}. Server charges use Cost Explorer for the selected month, including instances that are no longer running. Schedule and 24/7 columns project the current fleet over the hours of ${report.value?.projections.month ?? 'the selected month'} (UTC); the Billable and Pro forma MTD cards always cover the current month.${unavailable ? ` ${unavailable} server estimate${unavailable === 1 ? ' is' : 's are'} unavailable because a schedule or price could not be interpreted safely.` : ''}`
 })
 
 function money(value: number | null | undefined): string {
@@ -261,7 +262,10 @@ function money(value: number | null | undefined): string {
 }
 
 function hourly(value: number | null): string {
-  return value === null ? 'Unavailable' : `${money(value)}/hr`
+  // Hourly rates need sub-cent precision ($0.096/hr, not $0.10/hr)
+  return value === null
+    ? 'Unavailable'
+    : `${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value)}/hr`
 }
 
 function number(value: number): string {

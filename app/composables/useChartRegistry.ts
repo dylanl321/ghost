@@ -6,6 +6,8 @@ import { getAnnualBudgetArray, hasPerMonthBudget } from '#shared/utils/budget-ut
 import { unwrapCostData, getResultsByTime, getAccountsFromAnalysis, unwrapByMode, buildAccountToGroupMap, extractForecastTotal } from '~/utils/cost-data-unwrap'
 import { buildGroupTrendData } from '~/utils/group-trend-extractor'
 import { accountMatchesScope, resolveCurrentMonthProjection } from '~/utils/year-end-projection'
+import { isoDayLabel, isoDayOfMonth, isoDayOfWeek, isoDaysInMonth, isoYearMonth, utcToday } from '#shared/utils/forecast-dates'
+import { buildDailyForecastTail } from '~/utils/daily-forecast'
 // import { calculateComprehensiveVariance, generateVarianceInsights } from '#shared/utils/variance-calculator'
 
 // ── Named constants for thresholds and limits ──
@@ -83,10 +85,12 @@ export const useChartRegistry = (args: {
           const dateStr = bucket?.TimePeriod?.Start || ''
           dates.push(dateStr)
 
-          // Parse date to check for weekends and first of month
-          const date = new Date(dateStr)
-          const isWeekend = date.getDay() === 0 || date.getDay() === 6 // Sunday or Saturday
-          const isFirstOfMonth = date.getDate() === 1
+          // Read the calendar day from the string: new Date('YYYY-MM-DD') is UTC midnight,
+          // which local getters put on the previous day in US time zones
+          const dayOfWeek = isoDayOfWeek(dateStr)
+          const dayOfMonth = isoDayOfMonth(dateStr)
+          const isWeekend = dayOfWeek === 0 || dayOfWeek === 6 // Sunday or Saturday
+          const isFirstOfMonth = dayOfMonth === 1
 
           weekendData.push(isWeekend)
           firstOfMonthData.push(isFirstOfMonth)
@@ -110,7 +114,7 @@ export const useChartRegistry = (args: {
               if (!accountCostsByDate.has(accountId)) {
                 accountCostsByDate.set(accountId, new Map())
               }
-              accountCostsByDate.get(accountId)!.set(date.getDate(), amount)
+              accountCostsByDate.get(accountId)!.set(dayOfMonth, amount)
 
               // Detect master accounts: unusually high cost on 1st of month
               if (isFirstOfMonth && amount > MASTER_ACCOUNT_CHARGE_THRESHOLD) { // >$100k on 1st suggests master account
@@ -163,9 +167,7 @@ export const useChartRegistry = (args: {
           const totalMonthlyBudget = relevantAccounts.reduce((sum: number, a: any) => sum + (a.budgetedCost || 0), 0)
           if (totalMonthlyBudget > 0) {
             // Use number of days in the current month for pace calculation
-            const now = new Date()
-            const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-            dailyBudgetPace = totalMonthlyBudget / daysInMonth
+            dailyBudgetPace = totalMonthlyBudget / utcToday().daysInMonth
           }
         }
 
@@ -1156,11 +1158,9 @@ export const useChartRegistry = (args: {
         const daysElapsed = dates.length
 
         // Determine days in month from the first date
-        let daysInMonth = 30
-        if (dates[0]) {
-          const d = new Date(dates[0])
-          daysInMonth = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()
-        }
+        // Month length from the date string itself (local getters shift UTC dates back a day)
+        const firstMonth = dates[0] ? isoYearMonth(dates[0]) : null
+        const daysInMonth = (dates[0] && isoDaysInMonth(dates[0])) || 30
 
         // Budget pace line — linear from 0 to totalMonthlyBudget across the month
         const budgetPace: number[] = []
@@ -1186,10 +1186,9 @@ export const useChartRegistry = (args: {
 
         // Date labels for full month
         const fullMonthLabels: string[] = []
-        if (dates[0]) {
-          const d = new Date(dates[0])
+        if (firstMonth) {
           for (let i = 1; i <= daysInMonth; i++) {
-            fullMonthLabels.push(`${d.getMonth() + 1}/${i}`)
+            fullMonthLabels.push(`${firstMonth.month + 1}/${i}`)
           }
         }
 
@@ -1313,8 +1312,7 @@ export const useChartRegistry = (args: {
         
         resultsByTime.forEach((bucket: any) => {
           const dateStr = bucket?.TimePeriod?.Start || ''
-          const date = new Date(dateStr)
-          const dayLabel = `${date.getMonth() + 1}/${date.getDate()}`
+          const dayLabel = isoDayLabel(dateStr)
           dates.push(dayLabel)
           
           let dayTotal = 0
@@ -1371,8 +1369,7 @@ export const useChartRegistry = (args: {
         if (forecastResults && forecastResults.length > 0) {
           forecastResults.forEach((period: any) => {
             const dateStr = period?.TimePeriod?.Start || ''
-            const date = new Date(dateStr)
-            const dayLabel = `${date.getMonth() + 1}/${date.getDate()}`
+            const dayLabel = isoDayLabel(dateStr)
             
             // Get the forecast value for this day - try multiple possible fields
             let forecastValue = 0
@@ -1406,12 +1403,10 @@ export const useChartRegistry = (args: {
         }
         
         
-        // Calculate forecast for remaining days
-        const currentDate = new Date()
-        const currentDay = currentDate.getDate()
-        const lastDayOfMonth = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0)
-        const totalDaysInMonth = lastDayOfMonth.getDate()
-        const remainingDays = totalDaysInMonth - currentDay
+        // Forecast days: today (UTC) through month end
+        const actualDayCount = dailySpends.length
+        const { days: forecastDays, currentDay, totalDaysInMonth } = buildDailyForecastTail(forecastByDate)
+        const remainingDays = forecastDays.length
         
         // Add forecast for remaining days
         const forecastDailySpends: (number | null)[] = [...dailySpends.map(() => null)]
@@ -1430,14 +1425,8 @@ export const useChartRegistry = (args: {
         forecastCumulative.push(runningTotal)
         
         // Add forecast values for remaining days using real API data
-        for (let day = currentDay + 1; day <= totalDaysInMonth; day++) {
-          const dayLabel = `${currentDate.getMonth() + 1}/${day}`
+        for (const { label: dayLabel, value: forecastDayValue } of forecastDays) {
           dates.push(dayLabel)
-          
-          // Get the forecast value for this day from API data
-          const forecastDayValue = forecastByDate.get(dayLabel) || 0
-          
-          
           dailySpends.push(0) // No actual data for future days
           forecastDailySpends.push(forecastDayValue)
           forecastRunningTotal += forecastDayValue
@@ -1503,7 +1492,7 @@ export const useChartRegistry = (args: {
             currentDay,
             totalDaysInMonth,
             remainingDays,
-            avgDailyActual: dailySpends.length > 0 ? runningTotal / dailySpends.length : 0,
+            avgDailyActual: actualDayCount > 0 ? runningTotal / actualDayCount : 0,
             avgDailyForecast: remainingDays > 0 ? (forecastRunningTotal - runningTotal) / remainingDays : 0,
             currentTotal: runningTotal,
             projectedTotal: forecastRunningTotal,
@@ -1601,9 +1590,10 @@ export const useChartRegistry = (args: {
         const lowerBound: (number | null)[] = []
 
         // Get current month (0-indexed)
-        const today = new Date()
-        const currentMonth = today.getMonth() // 0-11
-        const currentYear = today.getFullYear()
+        // Use the UTC calendar month: the server's current-month summary and forecast
+        // windows are UTC, and on a month's last evening in US time zones the local
+        // month is still the old one, which misplaced a whole month of spend.
+        const { month: currentMonth, year: currentYear } = utcToday() // month 0-11
 
         // Process historical data (Jan - last complete month)
         const monthlyBreakdown = historicalData?.monthlyBreakdown || []
