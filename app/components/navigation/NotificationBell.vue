@@ -7,6 +7,8 @@
       size="sm"
       icon="i-heroicons-bell"
       title="Notifications"
+      :aria-label="unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'"
+      :aria-expanded="panelOpen"
       class="transition-all duration-200 opacity-70 hover:opacity-100"
       @click="togglePanel()"
     />
@@ -14,7 +16,8 @@
     <!-- Unread Badge -->
     <span
       v-if="unreadCount > 0"
-      class="absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-red-500 rounded-full ring-2 ring-white dark:ring-slate-800"
+      aria-hidden="true"
+      class="pointer-events-none absolute -top-0.5 -right-0.5 flex items-center justify-center min-w-[18px] h-[18px] px-1 text-[10px] font-bold text-white bg-red-500 rounded-full ring-2 ring-white dark:ring-slate-800"
     >
       {{ unreadCount > 99 ? '99+' : unreadCount }}
     </span>
@@ -52,6 +55,7 @@
               color="neutral"
               size="xs"
               icon="i-heroicons-x-mark"
+              aria-label="Close notifications"
               @click="closePanel()"
             />
           </div>
@@ -66,6 +70,7 @@
             :color="activeFilter === filter.key ? 'primary' : 'gray'"
             size="xs"
             :label="filter.label"
+            :aria-pressed="activeFilter === filter.key"
             @click="setFilter(filter.key)"
           />
         </div>
@@ -73,7 +78,7 @@
         <!-- Notification List -->
         <div class="flex-1 overflow-y-auto" style="max-height: calc(100vh - 140px);">
           <!-- Loading -->
-          <div v-if="isLoading && notifications.length === 0" class="flex items-center justify-center py-12">
+          <div v-if="isLoading && notifications.length === 0" role="status" class="flex items-center justify-center py-12">
             <UIcon name="i-heroicons-arrow-path" class="w-5 h-5 text-gray-400 animate-spin" />
             <span class="ml-2 text-sm text-gray-500">Loading notifications...</span>
           </div>
@@ -92,9 +97,12 @@
             <div
               v-for="notif in notifications"
               :key="notif.notificationId"
-              class="relative flex gap-3 px-5 py-3 cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/30"
+              tabindex="0"
+              class="group relative flex gap-3 px-5 py-3 cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/30 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500"
               :class="{ 'bg-blue-50/50 dark:bg-blue-900/10': notif.status === 'unread' }"
               @click="handleNotificationClick(notif)"
+              @keydown.enter.self.prevent="handleNotificationClick(notif)"
+              @keydown.space.self.prevent="handleNotificationClick(notif)"
               @mouseenter="startReadTimer(notif)"
               @mouseleave="cancelReadTimer(notif)"
             >
@@ -104,6 +112,7 @@
                   v-if="notif.status === 'unread'"
                   class="block w-2 h-2 rounded-full bg-blue-500"
                 />
+                <span v-if="notif.status === 'unread'" class="sr-only">Unread:</span>
                 <span v-else class="block w-2 h-2" />
               </div>
 
@@ -132,7 +141,8 @@
                     color="neutral"
                     size="xs"
                     icon="i-heroicons-x-mark"
-                    class="flex-shrink-0 opacity-0 group-hover:opacity-100"
+                    class="flex-shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100"
+                    aria-label="Dismiss notification"
                     @click.stop="removeNotification(notif.notificationId)"
                   />
                 </div>
@@ -214,15 +224,16 @@
                 <UIcon name="i-heroicons-envelope" class="w-5 h-5 text-gray-500" />
                 <h3 class="font-semibold text-gray-900 dark:text-white">{{ emailPreviewSubject || 'Budget Alert Email' }}</h3>
               </div>
-              <UButton variant="ghost" color="neutral" icon="i-heroicons-x-mark" @click="showEmailModal = false" />
+              <UButton variant="ghost" color="neutral" icon="i-heroicons-x-mark" aria-label="Close email preview" @click="showEmailModal = false" />
             </div>
           </template>
-          <div v-if="loadingEmailPreview" class="flex justify-center py-12">
+          <div v-if="loadingEmailPreview" role="status" aria-label="Loading email" class="flex justify-center py-12">
             <UIcon name="i-heroicons-arrow-path" class="w-6 h-6 animate-spin text-gray-400" />
           </div>
           <iframe
             v-else-if="emailPreviewHtml"
             :srcdoc="emailPreviewHtml"
+            title="Alert email preview"
             class="w-full border-0 rounded"
             style="min-height: 500px;"
             sandbox="allow-same-origin"

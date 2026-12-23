@@ -23,7 +23,7 @@
             v-for="option in viewOptions"
             :key="option.value"
             type="button"
-            class="h-7 rounded-md px-3 text-xs font-medium transition-colors"
+            class="h-7 rounded-md px-3 text-xs font-medium transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-40"
             :class="view === option.value ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-950 dark:text-white' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'"
             :aria-pressed="view === option.value"
             :disabled="option.value === 'gap' && !summary?.hasBudget"
@@ -37,7 +37,7 @@
             v-for="option in yearOptions"
             :key="option.value"
             type="button"
-            class="h-7 rounded-md px-3 text-xs font-medium tabular-nums transition-colors"
+            class="h-7 rounded-md px-3 text-xs font-medium tabular-nums transition-colors outline-none focus-visible:ring-2 focus-visible:ring-primary"
             :class="yearView === option.value ? 'bg-white text-gray-900 shadow-sm dark:bg-gray-950 dark:text-white' : 'text-gray-500 hover:text-gray-900 dark:text-gray-400 dark:hover:text-white'"
             :aria-pressed="yearView === option.value"
             @click="yearView = option.value"
@@ -83,22 +83,24 @@
     </div>
 
     <!-- Chart, table or state -->
-    <div v-if="!dataset" class="flex h-72 items-center justify-center md:h-80" aria-busy="true">
-      <UIcon name="i-heroicons-arrow-path" class="h-6 w-6 animate-spin text-gray-400" />
+    <div v-if="!dataset" class="flex h-72 items-center justify-center md:h-80" role="status" aria-busy="true">
+      <UIcon name="i-heroicons-arrow-path" class="h-6 w-6 animate-spin text-gray-400" aria-hidden="true" />
+      <span class="sr-only">Loading year-end projection</span>
     </div>
     <div v-else-if="!summary" class="flex h-40 items-center justify-center text-sm text-gray-500 dark:text-gray-400">
       No cost or forecast data for this year yet.
     </div>
     <div v-else-if="showTable" class="max-h-80 overflow-auto rounded-lg border border-gray-200 dark:border-gray-800">
       <table class="w-full border-collapse text-sm tabular-nums">
+        <caption class="sr-only">Monthly actuals, forecast and budget for {{ summary.year }}</caption>
         <thead class="sticky top-0 bg-gray-50 dark:bg-gray-950">
           <tr class="text-left text-[11px] uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            <th class="px-3 py-2 font-semibold">Month</th>
-            <th class="px-3 py-2 text-right font-semibold">Actual</th>
-            <th class="px-3 py-2 text-right font-semibold">Expected total</th>
-            <th class="px-3 py-2 text-right font-semibold">80% range</th>
-            <th class="px-3 py-2 text-right font-semibold">Budget</th>
-            <th class="px-3 py-2 text-right font-semibold">Gap</th>
+            <th scope="col" class="px-3 py-2 font-semibold">Month</th>
+            <th scope="col" class="px-3 py-2 text-right font-semibold">Actual</th>
+            <th scope="col" class="px-3 py-2 text-right font-semibold">Expected total</th>
+            <th scope="col" class="px-3 py-2 text-right font-semibold">80% range</th>
+            <th scope="col" class="px-3 py-2 text-right font-semibold">Budget</th>
+            <th scope="col" class="px-3 py-2 text-right font-semibold">Gap</th>
           </tr>
         </thead>
         <tbody>

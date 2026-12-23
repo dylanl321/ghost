@@ -11,13 +11,19 @@
         class="bg-gray-50 dark:bg-gray-800/50 rounded-lg border border-gray-200 dark:border-transparent"
       >
         <!-- Group Header -->
-        <div 
-          class="flex items-center justify-between p-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 rounded-t-lg min-h-[4rem]"
+        <div
+          role="button"
+          tabindex="0"
+          :aria-expanded="expandedGroups.has(groupKey(group))"
+          class="flex items-center justify-between p-3 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 rounded-t-lg min-h-[4rem] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-emerald-500"
           @click="$emit('toggle-group', groupKey(group))"
+          @keydown.enter.self.prevent="$emit('toggle-group', groupKey(group))"
+          @keydown.space.self.prevent="$emit('toggle-group', groupKey(group))"
         >
           <div class="flex items-center gap-2 min-w-0 flex-1">
             <Icon
               :name="groupIcon(group)"
+              aria-hidden="true"
               class="w-4 h-4 flex-shrink-0"
               :class="groupIconColor(group)"
             />
@@ -26,7 +32,7 @@
                 {{ groupDisplayName(group) }}
                 <!-- Favorites help link (smart groups only) -->
                 <UTooltip v-if="groupType === 'smart' && group.id === 'favorites'" text="Learn about favorites">
-                  <NuxtLink to="/support/docs?topic=favorites-guide" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300" @click.stop>
+                  <NuxtLink to="/support/docs?topic=favorites-guide" aria-label="Learn about favorites" class="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-300" @click.stop>
                     <UIcon name="i-heroicons-question-mark-circle" class="w-3.5 h-3.5" />
                   </NuxtLink>
                 </UTooltip>
@@ -62,6 +68,7 @@
                 variant="ghost"
                 color="blue"
                 icon="i-heroicons-check-circle"
+                :aria-label="`Select all accounts in ${groupDisplayName(group)}`"
                 class="px-2"
                 @click.stop="$emit('select-group', group.accounts.map((acc: any) => getAccountKey(acc)))"
               />

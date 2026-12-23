@@ -263,7 +263,7 @@
           </div>
           <div class="flex items-center gap-1 flex-shrink-0">
             <UTooltip text="Copy raw value">
-              <UButton
+              <UButton aria-label="Copy raw value"
                 icon="i-heroicons-clipboard-document"
                 color="blue"
                 variant="ghost"
@@ -272,7 +272,7 @@
               />
             </UTooltip>
             <UTooltip text="Copy parsed value">
-              <UButton
+              <UButton aria-label="Copy parsed value"
                 icon="i-heroicons-clipboard"
                 color="blue"
                 variant="ghost"
@@ -280,7 +280,7 @@
                 @click="copyValue(selectedRow.parsedValue)"
               />
             </UTooltip>
-            <UButton
+            <UButton aria-label="Close details"
               icon="i-heroicons-x-mark"
               color="neutral"
               variant="ghost"

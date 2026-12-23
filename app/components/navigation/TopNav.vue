@@ -4,7 +4,7 @@
     <div class="h-16 mx-auto px-4 sm:px-6 lg:px-8">
       <div class="flex justify-between items-center h-full">
         <!-- Left side - Mobile menu toggle + Breadcrumb -->
-        <div class="flex items-center gap-4 flex-1 min-w-0">
+        <div class="flex items-center gap-2 sm:gap-4 flex-1 min-w-0">
           <!-- Mobile Menu Toggle -->
           <UButton
             v-if="isMobile"
@@ -13,6 +13,9 @@
             size="sm"
             icon="i-heroicons-bars-3"
             class="md:hidden"
+            aria-label="Open navigation menu"
+            aria-controls="ghost-sidenav"
+            :aria-expanded="props.mobileMenuOpen"
             @click="toggleMobileMenu"
           />
           
@@ -25,31 +28,34 @@
             :icon="navigationStore.isCollapsed ? 'i-heroicons-bars-3' : 'i-heroicons-bars-3-bottom-left'"
             class="hidden md:flex transition-all duration-200 opacity-70 hover:opacity-100"
             :title="navigationStore.isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
+            :aria-label="navigationStore.isCollapsed ? 'Expand sidebar' : 'Collapse sidebar'"
             @click="toggleSidebar"
           />
           
-          <UBreadcrumb :items="props.breadcrumbs" class="text-sm" />
+          <!-- Breadcrumbs crowd out search and the user menu on phones; the page title carries context there -->
+          <UBreadcrumb :items="props.breadcrumbs" class="hidden sm:flex text-sm min-w-0" />
         </div>
 
         <!-- Right side -->
-        <div class="flex items-center gap-4">
+        <div class="flex items-center gap-2 sm:gap-4">
 
-          <!-- Universal Search - Compact on the right -->
-          <div class="w-80">
+          <!-- Universal Search - Compact on the right, narrower on small screens so the header doesn't overflow -->
+          <div class="w-36 sm:w-56 lg:w-80">
             <UniversalSearch />
           </div>
 
           <!-- Theme (dark/light/system) -->
           <button
             type="button"
-            class="group relative inline-flex items-center justify-center rounded-lg p-2 transition-all duration-200 opacity-75 hover:opacity-100 hover:bg-gray-100 dark:hover:bg-slate-700 focus:outline-none focus:ring-2 focus:ring-purple-500"
+            class="group relative inline-flex items-center justify-center rounded-lg p-2 transition-all duration-200 opacity-75 hover:opacity-100 hover:bg-gray-100 dark:hover:bg-slate-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500"
             :title="`Theme: ${themeLabel} (click to cycle)`"
+            :aria-label="`Theme: ${themeLabel}. Click to change.`"
             @click="cycleTheme"
           >
-            <UIcon :name="themeIcon" class="w-5 h-5 text-gray-700 dark:text-gray-300" />
+            <UIcon :name="themeIcon" aria-hidden="true" class="w-5 h-5 text-gray-700 dark:text-gray-300" />
 
             <!-- Tiny mode indicator (System / Light / Dark) -->
-            <span class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 flex items-center gap-1">
+            <span aria-hidden="true" class="absolute -bottom-0.5 left-1/2 -translate-x-1/2 flex items-center gap-1">
               <span
                 class="w-1.5 h-1.5 rounded-full border transition-colors"
                 :class="colorMode.preference === 'system'
@@ -79,7 +85,10 @@
               :items="userMenuItems"
               :content="{ side: 'bottom', align: 'end' }"
             >
-              <button class="flex items-center gap-3 text-gray-900 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white transition-colors">
+              <button
+                type="button"
+                class="flex items-center gap-3 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-500 text-gray-900 hover:text-gray-900 dark:text-gray-300 dark:hover:text-white transition-colors">
+                <span class="sr-only">Open account menu</span>
                 <div class="hidden sm:flex flex-col items-end">
                   <span class="text-sm font-medium leading-tight">
                     {{ user?.claims?.given_name }} {{ user?.claims?.family_name }}
@@ -126,9 +135,10 @@ type UserMenuItem = {
 
 interface Props {
   breadcrumbs: BreadcrumbItem[]
+  mobileMenuOpen?: boolean
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), { mobileMenuOpen: false })
 const emit = defineEmits<{
   'toggle-mobile-menu': []
 }>()

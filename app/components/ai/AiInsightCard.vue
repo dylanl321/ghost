@@ -18,6 +18,7 @@
             variant="ghost"
             color="neutral"
             :loading="loading"
+            aria-label="Refresh insight"
             @click="fetchInsight(true)"
           />
         </UTooltip>
@@ -27,6 +28,8 @@
             size="xs"
             variant="ghost"
             color="neutral"
+            :aria-label="collapsed ? 'Expand' : 'Collapse'"
+            :aria-expanded="!collapsed"
             @click="toggleCollapsed"
           />
         </UTooltip>
@@ -36,6 +39,7 @@
             size="xs"
             variant="ghost"
             color="neutral"
+            aria-label="Dismiss"
             @click="dismiss"
           />
         </UTooltip>

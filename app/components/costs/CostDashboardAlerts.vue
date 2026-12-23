@@ -113,7 +113,7 @@
               <h3 class="text-lg font-semibold text-gray-900 dark:text-white">Email Preview</h3>
               <p v-if="emailSubject" class="text-sm text-gray-600 dark:text-gray-400 mt-1">{{ emailSubject }}</p>
             </div>
-            <UButton
+            <UButton aria-label="Close email preview"
               color="neutral"
               variant="ghost"
               icon="i-heroicons-x-mark"

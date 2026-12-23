@@ -29,7 +29,7 @@
             <div class="w-full bg-gray-100 dark:bg-gray-800 rounded-full h-1.5">
               <div class="bg-blue-500 h-1.5 rounded-full transition-all duration-500" :style="{ width: `${monthProgressPercent}%` }" />
             </div>
-            <div class="flex justify-between text-[10px] text-gray-400 dark:text-gray-500">
+            <div class="flex justify-between text-[10px] text-gray-500 dark:text-gray-400">
               <span>Day {{ currentDayOfMonth }}</span>
               <span>{{ monthProgressPercent }}% of month</span>
             </div>
@@ -68,16 +68,16 @@
         <p v-if="projectedSpend !== 0" class="text-xl font-bold text-gray-900 dark:text-white mb-2">
           {{ animatedForecast }}
         </p>
-        <p v-else class="text-sm text-gray-400 dark:text-gray-500 mb-2">Not enough data</p>
+        <p v-else class="text-sm text-gray-500 dark:text-gray-400 mb-2">Not enough data</p>
         <div v-if="budgetHealth.totalBudget > 0 && projectedSpend > 0" class="space-y-0.5">
           <div class="flex justify-between text-[10px]">
-            <span class="text-gray-400 dark:text-gray-500">vs Budget</span>
+            <span class="text-gray-500 dark:text-gray-400">vs Budget</span>
             <span class="font-medium" :class="projectedSpend > budgetHealth.totalBudget ? 'text-red-500' : 'text-green-500'">
               {{ projectedSpend > budgetHealth.totalBudget ? '+' : '' }}{{ formatCurrency(projectedSpend - budgetHealth.totalBudget, 0) }}
             </span>
           </div>
           <div class="flex justify-between text-[10px]">
-            <span class="text-gray-400 dark:text-gray-500">Days left</span>
+            <span class="text-gray-500 dark:text-gray-400">Days left</span>
             <span class="font-medium text-gray-600 dark:text-gray-300">{{ daysRemainingInMonth }}</span>
           </div>
         </div>
@@ -104,11 +104,11 @@
         <p class="text-xl font-bold text-gray-900 dark:text-white mb-2">{{ animatedPrevMonth }}</p>
         <div v-if="mtdTotal > 0" class="space-y-0.5">
           <div class="flex justify-between text-[10px]">
-            <span class="text-gray-400 dark:text-gray-500">Avg/day</span>
+            <span class="text-gray-500 dark:text-gray-400">Avg/day</span>
             <span class="font-medium text-gray-600 dark:text-gray-300">{{ formatCurrency(previousMonthSpend / previousMonthDays, 0) }}</span>
           </div>
           <div v-if="currentPaceVsPrevious !== null" class="flex justify-between text-[10px]">
-            <span class="text-gray-400 dark:text-gray-500">Current pace</span>
+            <span class="text-gray-500 dark:text-gray-400">Current pace</span>
             <span class="font-medium" :class="currentPaceVsPrevious > 0 ? 'text-red-500' : 'text-green-500'">
               {{ currentPaceVsPrevious > 0 ? '+' : '' }}{{ formatNumber(currentPaceVsPrevious, 1) }}%
             </span>
@@ -136,7 +136,7 @@
         </div>
         <p class="text-xl font-bold text-gray-900 dark:text-white mb-2">{{ animatedActiveAccounts }}</p>
         <div v-if="effectiveMtdTotal > 0 && effectiveActiveAccounts > 0" class="flex justify-between text-[10px]">
-          <span class="text-gray-400 dark:text-gray-500">Avg cost/acct</span>
+          <span class="text-gray-500 dark:text-gray-400">Avg cost/acct</span>
           <span class="font-medium text-gray-600 dark:text-gray-300">{{ formatCurrency(effectiveMtdTotal / effectiveActiveAccounts, 0) }}</span>
         </div>
       </template>
@@ -177,18 +177,18 @@
           </p>
           <div class="space-y-0.5">
             <div class="flex justify-between text-[10px]">
-              <span class="text-gray-400 dark:text-gray-500">Actual</span>
+              <span class="text-gray-500 dark:text-gray-400">Actual</span>
               <span class="font-medium text-gray-600 dark:text-gray-300">{{ formatCurrency(budgetHealth.actualDailyBurnRate, 0) }}/day</span>
             </div>
             <div class="flex justify-between text-[10px]">
-              <span class="text-gray-400 dark:text-gray-500">Budget</span>
+              <span class="text-gray-500 dark:text-gray-400">Budget</span>
               <span class="font-medium text-gray-600 dark:text-gray-300">{{ formatCurrency(budgetHealth.expectedDailyBudgetRate, 0) }}/day</span>
             </div>
           </div>
         </template>
         <template v-else>
-          <p class="text-sm text-gray-400 dark:text-gray-500 mb-1">No budget data</p>
-          <p class="text-[10px] text-gray-400 dark:text-gray-500">Set budgets in Account Details</p>
+          <p class="text-sm text-gray-500 dark:text-gray-400 mb-1">No budget data</p>
+          <p class="text-[10px] text-gray-500 dark:text-gray-400">Set budgets in Account Details</p>
         </template>
 
         <NuxtLink

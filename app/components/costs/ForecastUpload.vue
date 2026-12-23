@@ -191,7 +191,7 @@
               <template #header>
                 <div class="flex items-center justify-between">
                   <h3 class="text-lg font-semibold">Monthly Forecast Details</h3>
-                  <UButton
+                  <UButton aria-label="Close"
                     color="neutral"
                     variant="ghost"
                     icon="i-heroicons-x-mark"

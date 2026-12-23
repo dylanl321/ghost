@@ -45,6 +45,7 @@
             size="xs"
             icon="i-heroicons-x-mark"
             :title="'Dismiss'"
+            aria-label="Dismiss welcome banner"
             @click="handleDismiss"
           />
         </div>
