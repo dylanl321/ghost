@@ -11,7 +11,7 @@
  */
 
 import { v4 as uuidv4 } from 'uuid'
-import { sendEmail, renderTemplate } from './email-service'
+import { sendEmail, renderTemplate, escapeHtml } from './email-service'
 import { getDynamoDBClient } from '../lib/aws-client-factory'
 import { getConfigValue } from './site-config'
 import { PutItemCommand, GetItemCommand, QueryCommand } from '@aws-sdk/client-dynamodb'
@@ -257,9 +257,9 @@ export async function queryNotificationsByType(
 }
 
 /**
- * Build email content based on notification type
+ * Build email content based on notification type (exported for tests)
  */
-function buildNotificationEmail(
+export function buildNotificationEmail(
   type: NotificationType,
   data: Record<string, any>
 ): { html: string; text: string } {
@@ -291,7 +291,19 @@ function buildFeedbackEmail(data: Record<string, any>): { html: string; text: st
 
   const sourceLabel = source === 'mcp-connections' ? 'MCP Connections' : undefined
 
-  const dashboardUrl = `${SITE_URL}/admin/feedback?id=${id}`
+  const dashboardUrl = `${SITE_URL}/admin/feedback?id=${encodeURIComponent(String(id ?? ''))}`
+
+  // Feedback text comes from any signed-in user and this HTML is also shown
+  // in the admin Notifications panel, so every user value is escaped.
+  const h = {
+    type: escapeHtml(type),
+    environment: escapeHtml(environment),
+    description: escapeHtml(description),
+    reporterEmail: escapeHtml(reporter_email),
+    mailto: escapeHtml(encodeURIComponent(String(reporter_email ?? '')).replace(/%40/g, '@')),
+    id: escapeHtml(id),
+    dashboardUrl: escapeHtml(dashboardUrl)
+  }
 
   const html = `
 <!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Transitional//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-transitional.dtd">
@@ -319,10 +331,10 @@ function buildFeedbackEmail(data: Record<string, any>): { html: string; text: st
           <tr>
             <td style="padding:20px 32px 0;">
               <span style="display:inline-block; padding:6px 12px; background-color:${type === 'Issue' ? '#fee2e2' : '#dbeafe'}; color:${type === 'Issue' ? '#991b1b' : '#1e40af'}; border-radius:4px; font-size:13px; font-weight:600;">
-                ${type}
+                ${h.type}
               </span>
               <span style="display:inline-block; margin-left:8px; padding:6px 12px; background-color:#f3f4f6; color:#374151; border-radius:4px; font-size:13px; font-weight:500;">
-                ${environment}
+                ${h.environment}
               </span>
               ${sourceLabel ? `<span style="display:inline-block; margin-left:8px; padding:6px 12px; background-color:#fef3c7; color:#92400e; border-radius:4px; font-size:13px; font-weight:500;">${sourceLabel}</span>` : ''}
             </td>
@@ -333,7 +345,7 @@ function buildFeedbackEmail(data: Record<string, any>): { html: string; text: st
             <td style="padding:20px 32px;">
               <h2 style="margin:0 0 12px; font-size:15px; font-weight:600; color:#374151;">Description</h2>
               <div style="padding:16px; background-color:#f9fafb; border-left:3px solid #3b82f6; border-radius:4px;">
-                <p style="margin:0; font-size:14px; color:#111827; line-height:1.6; white-space:pre-wrap;">${description}</p>
+                <p style="margin:0; font-size:14px; color:#111827; line-height:1.6; white-space:pre-wrap;">${h.description}</p>
               </div>
             </td>
           </tr>
@@ -345,7 +357,7 @@ function buildFeedbackEmail(data: Record<string, any>): { html: string; text: st
                 <tr>
                   <td width="140" style="padding:8px 12px 8px 0; border-top:1px solid #e5e7eb; font-size:14px; color:#6b7280;">Reporter</td>
                   <td style="padding:8px 0; border-top:1px solid #e5e7eb; font-size:14px; color:#111827; font-weight:500;">
-                    <a href="mailto:${reporter_email}" style="color:#2563eb; text-decoration:none;">${reporter_email}</a>
+                    <a href="mailto:${h.mailto}" style="color:#2563eb; text-decoration:none;">${h.reporterEmail}</a>
                   </td>
                 </tr>
                 <tr>
@@ -354,7 +366,7 @@ function buildFeedbackEmail(data: Record<string, any>): { html: string; text: st
                 </tr>
                 <tr>
                   <td style="padding:8px 12px 8px 0; border-top:1px solid #e5e7eb; font-size:14px; color:#6b7280;">Feedback ID</td>
-                  <td style="padding:8px 0; border-top:1px solid #e5e7eb; font-size:14px; color:#111827; font-family:monospace; font-size:13px;">${id}</td>
+                  <td style="padding:8px 0; border-top:1px solid #e5e7eb; font-size:14px; color:#111827; font-family:monospace; font-size:13px;">${h.id}</td>
                 </tr>
               </table>
             </td>
@@ -366,7 +378,7 @@ function buildFeedbackEmail(data: Record<string, any>): { html: string; text: st
               <table role="presentation" border="0" cellpadding="0" cellspacing="0">
                 <tr>
                   <td align="center" style="border-radius:6px; background:#2563eb;">
-                    <a href="${dashboardUrl}" style="display:inline-block; padding:12px 24px; background:#2563eb; color:#ffffff; font-size:14px; font-weight:bold; text-decoration:none; border-radius:6px;">View in Dashboard</a>
+                    <a href="${h.dashboardUrl}" style="display:inline-block; padding:12px 24px; background:#2563eb; color:#ffffff; font-size:14px; font-weight:bold; text-decoration:none; border-radius:6px;">View in Dashboard</a>
                   </td>
                 </tr>
               </table>
@@ -430,7 +442,7 @@ function buildSecurityAlertEmail(data: Record<string, any>): { html: string; tex
  */
 function buildGenericEmail(type: NotificationType, data: Record<string, any>): { html: string; text: string } {
   const dataEntries = Object.entries(data)
-    .map(([key, value]) => `<tr><td style="padding:8px 12px 8px 0; border-top:1px solid #e5e7eb; font-size:14px; color:#6b7280;">${key}</td><td style="padding:8px 0; border-top:1px solid #e5e7eb; font-size:14px; color:#111827;">${String(value)}</td></tr>`)
+    .map(([key, value]) => `<tr><td style="padding:8px 12px 8px 0; border-top:1px solid #e5e7eb; font-size:14px; color:#6b7280;">${escapeHtml(key)}</td><td style="padding:8px 0; border-top:1px solid #e5e7eb; font-size:14px; color:#111827;">${escapeHtml(value)}</td></tr>`)
     .join('')
 
   const html = `

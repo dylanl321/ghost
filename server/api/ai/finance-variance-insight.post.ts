@@ -23,6 +23,7 @@
  *   refresh       – skip cache (boolean, optional)
  */
 
+import { createHash } from 'node:crypto'
 import { defineEventHandler, readBody } from 'h3'
 import { GetCostAndUsageCommand, type Granularity } from '@aws-sdk/client-cost-explorer'
 import { ListBillingViewsCommand } from '@aws-sdk/client-billing'
@@ -499,12 +500,16 @@ export default handleAsync(defineEventHandler(async (event) => {
     return errors.badRequest(event, 'category.accounts must list 12-digit account IDs')
   }
 
-  const cacheKey = CacheManager.generateKey('finance-variance-insight-v4', {
+  // Every field of the category reaches the prompt, so all of it must be in
+  // the key. Otherwise one caller's free-text note (prompt injection) would be
+  // cached and served to everyone who views the same category.
+  const cacheKey = CacheManager.generateKey('finance-variance-insight-v5', {
     dept: department,
     cat: category.name,
     year,
     ytdActual: Math.round(category.ytdActual),
-    ytdBudget: Math.round(category.ytdBudget)
+    ytdBudget: Math.round(category.ytdBudget),
+    body: createHash('sha256').update(JSON.stringify({ department, category })).digest('hex')
   })
 
   if (!refresh) {

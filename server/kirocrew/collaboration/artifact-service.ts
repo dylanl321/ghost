@@ -337,7 +337,9 @@ export class ArtifactService {
     sha256: Sha256Hex
   }> {
     const manifest = await this.manifests.get(scope, artifactId)
-    if (!manifest || manifest.investigationId !== scope.investigationId) {
+    // A manifest that failed validation (redaction, media type, checksum) must
+    // not be readable either: serving it would skip the finalization gate.
+    if (!manifest || manifest.investigationId !== scope.investigationId || manifest.state === 'validation-failed') {
       throw notFound()
     }
     const opened = await this.store.openStream(scope, artifactId)

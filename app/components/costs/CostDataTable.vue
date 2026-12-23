@@ -222,6 +222,7 @@
 
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
+import { escapeCSV } from '#shared/utils/export/format'
 import type { NormalizedDataset } from '~/types/costs'
 import { usePDFExport } from '~/composables/usePDFExport'
 import { useAccountCosts } from '~/composables/useAccountCosts'
@@ -1023,19 +1024,7 @@ const exportToCSV = () => {
   downloadCSV(csvContent, filename)
 }
 
-// Utility functions (reused from csvExport.ts)
-const escapeCSV = (value: any): string => {
-  if (value === null || value === undefined) return ''
-  
-  const str = String(value)
-  
-  // If contains comma, newline, or quote, wrap in quotes and escape internal quotes
-  if (str.includes(',') || str.includes('\n') || str.includes('"')) {
-    return `"${str.replace(/"/g, '""')}"`
-  }
-  
-  return str
-}
+// escapeCSV comes from the shared exporter so formula-like text is neutralized.
 
 const downloadCSV = (content: string, filename: string) => {
   const blob = new Blob([content], { type: 'text/csv;charset=utf-8;' })

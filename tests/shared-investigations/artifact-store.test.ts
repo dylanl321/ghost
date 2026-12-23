@@ -215,6 +215,17 @@ test('download of a reserved-but-unuploaded artifact is a non-disclosing not-fou
   )
 })
 
+test('download of an artifact that failed validation is a non-disclosing not-found', async () => {
+  const { service, manifests } = makeService()
+  const m = await service.reserve({ scope: SCOPE, operationId: 'op-1', declaration: declaration(), author: AUTHOR })
+  await service.upload(SCOPE, m.artifactId, Buffer.from('hello'))
+  await manifests.markValidationFailed(SCOPE, m.artifactId)
+  await assert.rejects(
+    () => service.download(SCOPE, m.artifactId),
+    (e: unknown) => e instanceof CollaborationAuthorizationError && e.code === 'not_found'
+  )
+})
+
 // --- Cross-scope isolation & non-disclosure (Requirement 8.13) -------------
 
 test('an artifact is not reachable from a different investigation scope', async () => {

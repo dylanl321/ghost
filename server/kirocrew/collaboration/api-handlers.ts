@@ -100,7 +100,8 @@ function commandContext(
  */
 function requireGatewayId(ctx: RouteContext): string {
   const value = ctx.query['__gatewayId'] ?? undefined
-  if (value && value.length > 0) return value
+  // Stored as attribution on events, runs and presence, so keep it a bounded token.
+  if (typeof value === 'string' && /^[A-Za-z0-9._:-]{1,128}$/.test(value)) return value
   // The gateway id is provided by the trusted client transport (header), mapped
   // into query by the Nitro adapter. Without it an authored mutation cannot be
   // attributed.

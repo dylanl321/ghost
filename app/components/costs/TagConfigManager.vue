@@ -119,10 +119,12 @@ async function save() {
       icon: 'i-heroicons-check-circle',
       color: 'green'
     })
-  } catch {
+  } catch (err: any) {
     toast.add({
       title: 'Save Failed',
-      description: 'Could not save tag configuration. Please try again.',
+      description: err?.statusCode === 403
+        ? 'Only GHOST administrators and this account\'s admins or cost manager can change its tag configuration.'
+        : 'Could not save tag configuration. Please try again.',
       icon: 'i-heroicons-x-circle',
       color: 'red'
     })

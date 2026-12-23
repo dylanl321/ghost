@@ -46,7 +46,9 @@ export async function runCollaborationRoute(event: H3Event, handler: RouteHandle
   const params = getRouterParams(event) as Record<string, string | undefined>
   const query = { ...(getQuery(event) as Record<string, string | undefined>) }
 
-  // Carry the transport Gateway_ID header into the handler query surface.
+  // Carry the transport Gateway_ID header into the handler query surface. The
+  // reserved key never comes from the client's own query string.
+  delete query['__gatewayId']
   const gatewayId = getHeader(event, GATEWAY_ID_HEADER)
   if (gatewayId) query['__gatewayId'] = gatewayId
 

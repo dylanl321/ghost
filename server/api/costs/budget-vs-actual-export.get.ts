@@ -519,7 +519,7 @@ export default defineEventHandler(async (event) => {
 
   } catch (err: any) {
     logger.error('[BudgetVsActualExport] Error:', { message: err?.message, stack: err?.stack })
-    setResponseHeaders(event, { 'Content-Type': 'application/json' })
-    return send(event, JSON.stringify({ error: err?.message || String(err), stack: err?.stack }), 'application/json')
+    // The stack stays in the server log; callers only get a generic error.
+    return errors.serverError(event, 'Failed to build the budget vs actual export')
   }
 })

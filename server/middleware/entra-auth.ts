@@ -175,7 +175,9 @@ async function validateOIDCAuth(event: H3Event): Promise<AuthContext | null> {
       const { getUserSession: getOIDCUserSession } = await import('nuxt-oidc-auth/runtime/server/utils/session.js')
       const oidcSession = await getOIDCUserSession(event)
 
-      if (oidcSession?.provider === 'dev') {
+      // nuxt-oidc-auth only registers the dev login outside production builds;
+      // refuse a 'dev' session in production too so it can never grant access.
+      if (oidcSession?.provider === 'dev' && process.env.NODE_ENV !== 'production') {
         // Dev mode session - create auth context with mock groups
         const devGroups = (process.env.DEV_USER_GROUPS || 'AWS-Product-Team')
           .split(',')

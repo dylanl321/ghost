@@ -17,6 +17,22 @@ const entra_tenant_id = "7c5a26cf-ddf0-400c-9703-4070b4e3a54d";
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
   routeRules: {
+    // Baseline browser hardening. SAMEORIGIN (not DENY) keeps same-origin
+    // frames working; the OAuth consent pages are never framed at all, so a
+    // hostile site cannot clickjack the Allow button.
+    '/**': {
+      headers: {
+        'X-Content-Type-Options': 'nosniff',
+        'X-Frame-Options': 'SAMEORIGIN',
+        'Referrer-Policy': 'strict-origin-when-cross-origin'
+      }
+    },
+    '/oauth/**': {
+      headers: {
+        'X-Frame-Options': 'DENY',
+        'Content-Security-Policy': "frame-ancestors 'none'"
+      }
+    },
     '/chat/mcp': { redirect: { to: '/mcp-connections', statusCode: 301 } },
     '/chat/mcp/details': { redirect: { to: '/mcp-connections/details', statusCode: 301 } },
     '/support/mcp': { redirect: { to: '/mcp-connections', statusCode: 301 } },

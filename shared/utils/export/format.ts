@@ -128,10 +128,19 @@ export function formatDateTime(value: any): string {
 export function escapeCSV(value: any): string {
   if (value === null || value === undefined) return ''
 
-  const str = String(value)
+  let str = String(value)
+
+  // Spreadsheets run a cell that starts with = + - @ (or a tab/CR before one)
+  // as a formula, and tag values, resource names and CloudTrail fields are
+  // attacker-chosen text. A leading apostrophe keeps them inert. Plain numbers,
+  // currency, percentages (-12.5, -$1,234.56, +3%) and a bare "-" placeholder
+  // are left alone.
+  if (/^[=+\-@\t\r]/.test(str) && !/^(?:[-+]?[$€£]?[\d,]*\.?\d+%?|[-+])$/.test(str)) {
+    str = `'${str}`
+  }
 
   // If contains comma, newline, or quote, wrap in quotes and escape internal quotes
-  if (str.includes(',') || str.includes('\n') || str.includes('"')) {
+  if (str.includes(',') || str.includes('\n') || str.includes('\r') || str.includes('"')) {
     return `"${str.replace(/"/g, '""')}"`
   }
 

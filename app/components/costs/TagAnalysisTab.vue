@@ -481,8 +481,11 @@ async function saveAliases() {
     draftAliases.value = {}
     aliasesDirty.value = false
     toast.add({ title: 'Aliases Saved', description: 'Tag value aliases updated successfully', icon: 'i-heroicons-check-circle', color: 'green' })
-  } catch {
-    toast.add({ title: 'Save Failed', description: 'Could not save aliases. Please try again.', icon: 'i-heroicons-x-circle', color: 'red' })
+  } catch (err: any) {
+    const description = err?.statusCode === 403
+      ? 'Only GHOST administrators and this account\'s admins or cost manager can change its aliases.'
+      : 'Could not save aliases. Please try again.'
+    toast.add({ title: 'Save Failed', description, icon: 'i-heroicons-x-circle', color: 'red' })
   }
 }
 

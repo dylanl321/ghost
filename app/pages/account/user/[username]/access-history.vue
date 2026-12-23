@@ -1025,6 +1025,7 @@
 </template>
 
 <script setup lang="ts">
+import { escapeCSV } from '#shared/utils/export/format'
 import { ref, computed, onMounted, watch, onBeforeUnmount } from 'vue'
 import { getEmailPatternsFromSlug, getSearchTermsFromSlug, isValidUsername, convertToUsernameSlug } from '~/utils/userUtils'
 
@@ -1457,16 +1458,8 @@ const exportAccessHistory = () => {
   ])
 
   // Escape CSV fields
-  const escapeCsvField = (field: string): string => {
-    if (!field) return '""'
-    
-    // If field contains comma, quote, or newline, wrap in quotes and escape quotes
-    if (field.includes(',') || field.includes('"') || field.includes('\n')) {
-      return `"${field.replace(/"/g, '""')}"`
-    }
-    
-    return field
-  }
+  // CloudTrail fields are attacker-influenced, so neutralize formula-like text.
+  const escapeCsvField = (field: string): string => (field ? escapeCSV(field) : '""')
 
   // Build CSV content
   const csvContent = [
