@@ -1,12 +1,11 @@
 <template>
-  <article class="markdown-content">
+  <article ref="root" class="markdown-content">
     <div v-html="renderedContent"></div>
   </article>
 </template>
 
 <script setup lang="ts">
 import { marked } from 'marked'
-import mermaid from 'mermaid'
 import { escapeHtml, sanitizeMarkdownHtml, sanitizeMermaidSvg } from '~/utils/sanitizeHtml'
 
 const logger = createLogger('MarkdownContent')
@@ -17,25 +16,40 @@ const props = defineProps<{
 }>()
 
 const colorMode = useColorMode()
+const root = ref<HTMLElement | null>(null)
 
-// Mermaid chart counter for unique IDs
+// Mermaid chart counter for unique IDs; the instance id keeps IDs unique when
+// several of these render on one page (the changelog shows one per release)
+const instanceId = useId()
 let mermaidCounter = 0
 
 function getMermaidTheme(): 'default' | 'dark' {
   return colorMode.value === 'dark' ? 'dark' : 'default'
 }
 
-// Initialize mermaid on client side only
-onMounted(() => {
-  mermaid.initialize({
-    startOnLoad: false,
-    theme: getMermaidTheme(),
-    securityLevel: 'strict',
-    // Mermaid 12 defaults to ELK; keep the dagre layout and classic look our diagrams were drawn with
-    layout: 'dagre',
-    look: 'classic',
-  })
-})
+// Mermaid is about 1 MB (230 KB gzip) before any diagram type loads, and most
+// articles and release notes have no diagram, so load it only when one does
+type Mermaid = typeof import('mermaid')['default']
+let mermaidPromise: Promise<Mermaid> | null = null
+let mermaidTheme: string | null = null
+
+async function getMermaid(): Promise<Mermaid> {
+  mermaidPromise ??= import('mermaid').then(m => m.default)
+  const mermaid = await mermaidPromise
+  const theme = getMermaidTheme()
+  if (mermaidTheme !== theme) {
+    mermaid.initialize({
+      startOnLoad: false,
+      theme,
+      securityLevel: 'strict',
+      // Mermaid 12 defaults to ELK; keep the dagre layout and classic look our diagrams were drawn with
+      layout: 'dagre',
+      look: 'classic',
+    })
+    mermaidTheme = theme
+  }
+  return mermaid
+}
 
 // Configure marked options
 marked.setOptions({
@@ -49,7 +63,7 @@ const renderer = new marked.Renderer()
 // Override code block rendering to detect mermaid
 renderer.code = ({ text, lang }) => {
   if (lang === 'mermaid') {
-    const mermaidId = `mermaid-${mermaidCounter++}`
+    const mermaidId = `mermaid-${instanceId}-${mermaidCounter++}`.replace(/[^\w-]/g, '')
     // Return a placeholder that will be rendered by mermaid
     return `<div class="mermaid-chart" id="${mermaidId}">${escapeHtml(text)}</div>`
   }
@@ -71,12 +85,17 @@ const renderedContent = computed(() => {
 })
 
 async function renderMermaidCharts() {
+  if (!import.meta.client) return
   await nextTick()
-  // Find all mermaid chart elements and render them
-  const mermaidElements = document.querySelectorAll('.mermaid-chart')
+  // Only this component's charts: a page-wide query made every instance redraw every chart
+  const mermaidElements = root.value?.querySelectorAll<HTMLElement>('.mermaid-chart')
+  if (!mermaidElements?.length) return
+  const mermaid = await getMermaid()
   for (const element of mermaidElements) {
     try {
-      const code = element.textContent || ''
+      // Keep the source so a theme change can redraw from it
+      const code = element.dataset.source ?? element.textContent ?? ''
+      element.dataset.source = code
       const id = element.id
       const { svg } = await mermaid.render(id + '-svg', code)
       element.innerHTML = sanitizeMermaidSvg(svg)
@@ -87,27 +106,12 @@ async function renderMermaidCharts() {
   }
 }
 
-// Render mermaid charts after content updates
-watch(renderedContent, async () => {
-  await renderMermaidCharts()
-})
+// Render on mount and after content updates
+onMounted(renderMermaidCharts)
+watch(renderedContent, renderMermaidCharts)
 
 // Re-render mermaid when theme changes
-watch(
-  () => colorMode.value,
-  async () => {
-    if (!import.meta.client) return
-    mermaid.initialize({
-      startOnLoad: false,
-      theme: getMermaidTheme(),
-      securityLevel: 'strict',
-      // Mermaid 12 defaults to ELK; keep the dagre layout and classic look our diagrams were drawn with
-      layout: 'dagre',
-      look: 'classic',
-    })
-    await renderMermaidCharts()
-  }
-)
+watch(() => colorMode.value, renderMermaidCharts)
 </script>
 
 <style scoped>

@@ -62,6 +62,8 @@ export const useAwsAccountsStore = defineStore('awsAccounts', () => {
   })
 
   // Actions
+  let inflightFetch: Promise<void> | null = null
+
   const fetchAccounts = async (force = false) => {
     // Skip if recently fetched (within 5 minutes) unless forced
     if (!force && lastFetched.value) {
@@ -71,6 +73,15 @@ export const useAwsAccountsStore = defineStore('awsAccounts', () => {
       }
     }
 
+    // Concurrent callers (command palette, account pages) share one request
+    if (inflightFetch) return inflightFetch
+    inflightFetch = loadAccounts().finally(() => {
+      inflightFetch = null
+    })
+    return inflightFetch
+  }
+
+  const loadAccounts = async () => {
     loading.value = true
     error.value = null
 

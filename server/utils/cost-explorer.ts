@@ -16,6 +16,11 @@ import { getCostExplorerClient } from '../lib/aws-client-factory'
 import type { CostExplorerParams } from '../types'
 import { mergeCostExplorerPeriods, queryBillingDomains, queryCostDataset } from './cost-domain'
 import { logger } from './logger'
+import { CacheTags, costCache } from './cache-manager'
+
+// Cost Explorer bills each GetCostForecast request and its ML forecast only
+// moves when billing data refreshes (a few times a day), so share results
+const FORECAST_CACHE_TTL_SECONDS = 3600
 
 /** Safe percentage change: returns null when base is 0 and target > 0 (indicates "new" cost) */
 function safePercentChange(from: number, to: number): number | null {
@@ -95,25 +100,41 @@ export async function getCostForecast(
   targetAccountId?: string,
   options?: { billingViewArn?: string }
 ) {
-  const client = await getCostExplorerClient(environment, undefined, targetAccountId)
-  
-  const command = new GetCostForecastCommand({
-    TimePeriod: {
-      Start: startDate,
-      End: endDate
-    },
-    Metric: metric as any,
-    Granularity: granularity as Granularity,
-    Filter: filter,
-    ...(options?.billingViewArn ? { BillingViewArn: options.billingViewArn } : {})
-  })
+  const cacheKey = `costs:forecast:${JSON.stringify([
+    startDate,
+    endDate,
+    metric,
+    granularity,
+    filter ?? null,
+    environment,
+    targetAccountId ?? null,
+    options?.billingViewArn ?? null
+  ])}`
 
-  const response = await client.send(command)
-  
-  return {
-    total: response.Total,
-    forecastResultsByTime: response.ForecastResultsByTime || []
-  }
+  const result = await costCache.getOrSet(cacheKey, async () => {
+    const client = await getCostExplorerClient(environment, undefined, targetAccountId)
+
+    const command = new GetCostForecastCommand({
+      TimePeriod: {
+        Start: startDate,
+        End: endDate
+      },
+      Metric: metric as any,
+      Granularity: granularity as Granularity,
+      Filter: filter,
+      ...(options?.billingViewArn ? { BillingViewArn: options.billingViewArn } : {})
+    })
+
+    const response = await client.send(command)
+
+    return {
+      total: response.Total,
+      forecastResultsByTime: response.ForecastResultsByTime || []
+    }
+  }, { ttl: FORECAST_CACHE_TTL_SECONDS, tags: [CacheTags.COSTS, 'forecast', environment] })
+
+  // Callers reshape the result, so never hand out the cached object itself
+  return structuredClone(result)
 }
 
 /**
@@ -343,23 +364,7 @@ export async function getProformaForecast(
   // Run master and proforma forecast fetches in parallel — they hit different AWS accounts
   const [masterForecast, proformaForecast] = await Promise.all([
     getCostForecast(startDate, endDate, metric, granularity, filter, environment, masterAccountId),
-    (async () => {
-      const proformaClient = await getCostExplorerClient(environment, undefined, proformaAccountId)
-      const proformaCommand = new GetCostForecastCommand({
-        TimePeriod: {
-          Start: startDate,
-          End: endDate
-        },
-        Metric: metric as any,
-        Granularity: granularity as Granularity,
-        Filter: filter
-      })
-      const proformaResponse = await proformaClient.send(proformaCommand)
-      return {
-        total: proformaResponse.Total,
-        forecastResultsByTime: proformaResponse.ForecastResultsByTime || []
-      }
-    })()
+    getCostForecast(startDate, endDate, metric, granularity, filter, environment, proformaAccountId)
   ])
 
   // Calculate master account only forecast (total - proforma)

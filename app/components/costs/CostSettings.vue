@@ -199,7 +199,8 @@
 </template>
 
 <script setup lang="ts">
-import ForecastUpload from './ForecastUpload.vue'
+// Async so the upload form and its XLSX parser load only when the modal opens
+const ForecastUpload = defineAsyncComponent(() => import('./ForecastUpload.vue'))
 
 const costSettingsStore = useCostSettingsStore()
 const { can } = useUserRoles()
