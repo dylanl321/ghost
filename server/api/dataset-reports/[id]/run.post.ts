@@ -1,6 +1,6 @@
 /**
  * Re-run a scheduled dataset report immediately
- * POST /api/dataset-reports/:reportId/run
+ * POST /api/dataset-reports/:id/run
  * Allows users to manually execute their dataset reports
  */
 
@@ -11,7 +11,7 @@ import { logger } from '../../../utils/logger'
 export default defineEventHandler(async (event) => {
   try {
     // Get report ID from route params
-    const reportId = getRouterParam(event, 'reportId')
+    const reportId = getRouterParam(event, 'id')
     if (!reportId) {
       throw createError({
         statusCode: 400,

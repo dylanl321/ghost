@@ -184,3 +184,29 @@ test('security v1 operations expose complete cursor metadata, filters, defaults,
   assert.ok(spec.components.schemas.SecurityAccountError)
   assert.ok(hub.responses[200].content['application/json'].examples.missingGovCloudAccount)
 })
+
+test('published v1 responses are valid OpenAPI response objects', () => {
+  const spec: any = getOpenApiSpec()
+  const invalid: string[] = []
+  for (const [path, operations] of Object.entries<any>(spec.paths)) {
+    for (const [method, operation] of Object.entries<any>(operations)) {
+      for (const [status, response] of Object.entries<any>(operation.responses || {})) {
+        const ref = typeof response?.$ref === 'string' ? response.$ref : undefined
+        if (ref ? !ref.startsWith('#/components/responses/') : typeof response?.description !== 'string') {
+          invalid.push(`${method.toUpperCase()} ${path} ${status}`)
+        }
+      }
+    }
+  }
+  assert.deepEqual(invalid, [])
+})
+
+test('path parameters declared through components are not duplicated', () => {
+  registerEndpoint('/api/test-dup/{accountId}', 'GET', {
+    summary: 'Shared parameter',
+    parameters: [{ $ref: '#/components/parameters/AccountId' }],
+    responses: { 200: { description: 'OK' } }
+  })
+  const operation: any = getInternalOpenApiSpec().paths['/api/test-dup/{accountId}'].get
+  assert.equal(operation.parameters.length, 1)
+})

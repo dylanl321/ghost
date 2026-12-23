@@ -11,7 +11,14 @@ registerEndpoint('/api/v1/accounts', 'GET', {
   tags: ['Accounts'],
   security: [{ ApiKeyAuth: [] }, { OIDCAuth: [] }],
   parameters: integrationAccountParameters,
-  responses: { 200: { description: 'AWS accounts' }, 403: { $ref: '#/components/schemas/Error' } }
+  responses: {
+    200: { description: 'AWS accounts' },
+    400: { $ref: '#/components/schemas/Error' },
+    401: { $ref: '#/components/schemas/Error' },
+    403: { $ref: '#/components/schemas/Error' },
+    500: { $ref: '#/components/schemas/Error' },
+    503: { $ref: '#/components/schemas/Error' }
+  }
 })
 
 export default withV1Errors(async (event) => {

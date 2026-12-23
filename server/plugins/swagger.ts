@@ -259,6 +259,44 @@ const v1Tags = [
 // Registry for API endpoints
 export const apiRegistry = new Map<string, any>()
 
+const RESPONSE_DESCRIPTIONS: Record<string, string> = {
+  200: 'Success',
+  201: 'Created',
+  202: 'Accepted',
+  204: 'No content',
+  400: 'Bad request',
+  401: 'Authentication required',
+  403: 'Forbidden',
+  404: 'Not found',
+  405: 'Method not allowed',
+  409: 'Conflict',
+  413: 'Payload too large',
+  422: 'Validation failed',
+  429: 'Rate limited',
+  500: 'Internal server error',
+  502: 'Upstream AWS service error',
+  503: 'Service unavailable',
+  504: 'Upstream timeout'
+}
+
+/**
+ * OpenAPI 3 response objects need a description, and a $ref there must point
+ * at components/responses. Many routes write `{ $ref: '#/components/schemas/Error' }`
+ * as shorthand for "this status returns the Error body"; expand that (and
+ * fill in missing descriptions) so the published documents validate.
+ */
+export function normalizeResponses(responses: Record<string, any> = {}): Record<string, any> {
+  return Object.fromEntries(Object.entries(responses).map(([status, response]) => {
+    const description = RESPONSE_DESCRIPTIONS[status] || 'Response'
+    if (!response || typeof response !== 'object') return [status, { description }]
+    if (typeof response.$ref === 'string' && response.$ref.startsWith('#/components/schemas/')) {
+      return [status, { description, content: { 'application/json': { schema: { $ref: response.$ref } } } }]
+    }
+    if (typeof response.$ref === 'string' || typeof response.description === 'string') return [status, response]
+    return [status, { description, ...response }]
+  }))
+}
+
 /**
  * Register an API endpoint with OpenAPI documentation
  */
@@ -285,8 +323,14 @@ export function registerEndpoint(
     .replace(/^_|_$/g, '')}`
   const parameters = [...(spec.parameters || [])]
 
+  // Shared parameters are written as $refs; resolve them so a path parameter
+  // declared through components is not added a second time.
+  const resolveParameter = (parameter: any) => {
+    const ref = typeof parameter?.$ref === 'string' ? parameter.$ref.match(/^#\/components\/parameters\/(.+)$/) : null
+    return ref ? (openApiSpec.components.parameters as Record<string, any>)[ref[1]!] : parameter
+  }
   for (const name of normalizedPath.matchAll(/\{([^}]+)\}/g)) {
-    if (!parameters.some(parameter => parameter?.in === 'path' && parameter?.name === name[1])) {
+    if (!parameters.map(resolveParameter).some(parameter => parameter?.in === 'path' && parameter?.name === name[1])) {
       parameters.push({
         name: name[1],
         in: 'path',
@@ -302,6 +346,7 @@ export function registerEndpoint(
   
   openApiSpec.paths[normalizedPath][normalizedMethod] = {
     ...spec,
+    responses: normalizeResponses(spec.responses),
     operationId,
     ...(parameters.length > 0 ? { parameters } : {})
   }

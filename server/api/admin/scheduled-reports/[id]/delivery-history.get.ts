@@ -8,6 +8,7 @@
 
 import { getExecutionHistory } from '../../../../utils/scheduled-reports'
 import { logger } from '../../../../utils/logger'
+import { clampQueryInt } from '../../../../utils/api-response'
 
 export default defineEventHandler(async (event) => {
   try {
@@ -25,7 +26,7 @@ export default defineEventHandler(async (event) => {
 
     // Get query parameters
     const query = getQuery(event)
-    const limit = parseInt(query.limit as string) || 50
+    const limit = clampQueryInt(query.limit, 50, 1, 500)
 
     // Get execution history (includes emailDelivery field)
     const executions = await getExecutionHistory(reportId, limit)

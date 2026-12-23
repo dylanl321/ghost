@@ -1,6 +1,6 @@
 /**
  * Get execution details for a dataset report
- * GET /api/dataset-reports/:reportId/executions/:executionId
+ * GET /api/dataset-reports/:id/executions/:executionId
  * Returns full execution metadata including error details and email delivery status
  */
 
@@ -10,7 +10,7 @@ import { requireDatasetReportAccess } from '../../../../../utils/dataset-report-
 
 export default defineEventHandler(async (event) => {
   try {
-    const reportId = getRouterParam(event, 'reportId')
+    const reportId = getRouterParam(event, 'id')
     const executionId = getRouterParam(event, 'executionId')
 
     if (!reportId || !executionId) {

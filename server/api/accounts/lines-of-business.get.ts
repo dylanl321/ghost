@@ -5,7 +5,7 @@
 
 import { defineEventHandler, getQuery } from 'h3'
 import { getUniqueBusinessLines } from '../../utils/account-filters'
-import { sendSuccess, errors, handleAsync } from '../../utils/api-response'
+import { sendSuccess, handleAsync } from '../../utils/api-response'
 import { registerEndpoint } from '../../plugins/swagger'
 
 // Register OpenAPI documentation
@@ -63,7 +63,6 @@ registerEndpoint('/api/accounts/lines-of-business', 'GET', {
         }
       }
     },
-    404: { $ref: '#/components/schemas/Error' },
     500: { $ref: '#/components/schemas/Error' }
   }
 })
@@ -74,10 +73,7 @@ export default defineEventHandler(handleAsync(async (event) => {
   
   const linesOfBusiness = await getUniqueBusinessLines(includeDecommissioned)
   
-  // Check if any lines of business were found
-  if (!linesOfBusiness || linesOfBusiness.length === 0) {
-    return errors.notFound(event, 'No lines of business found')
-  }
+  // An organization with no lines of business set is an empty list, not a missing resource.
   
-  return sendSuccess(event, linesOfBusiness)
+  return sendSuccess(event, linesOfBusiness || [])
 }))

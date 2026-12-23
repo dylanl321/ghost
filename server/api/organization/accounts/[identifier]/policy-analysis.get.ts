@@ -21,7 +21,7 @@ import {
   determinePolicyEvaluationOrder,
   generateAIPolicyAnalysis
 } from '../../../../utils/policy-analyzer'
-import { sendSuccess, errors, handleAsync } from '../../../../utils/api-response'
+import { sendSuccess, sendApiError, errors, handleAsync } from '../../../../utils/api-response'
 import { registerEndpoint } from '../../../../plugins/swagger'
 import { logger } from '../../../../utils/logger'
 
@@ -79,7 +79,13 @@ export default defineEventHandler(handleAsync(async (event) => {
     })
   } catch (error: any) {
     logger.error('Failed to fetch governance data:', error)
-    return errors.notFound(event, `Failed to fetch governance data: ${(error instanceof Error ? error.message : String(error)) || 'Unknown error'}`)
+    // Answer with the governance route's own status and message: an unknown
+    // account stays a 404 and an Organizations outage is not reported as one.
+    const status = typeof error?.statusCode === 'number' ? error.statusCode : 500
+    const detail = error?.data?.error?.message || error?.data?.message || error?.statusMessage || 'Unknown error'
+    if (status === 404) return errors.notFound(event, detail)
+    if (status < 500) return sendApiError(event, error?.data?.error?.code || 'BAD_REQUEST', detail, status)
+    return errors.serverError(event, `Failed to fetch governance data: ${detail}`)
   }
 
   if (!governanceData.success) {
