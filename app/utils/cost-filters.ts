@@ -81,18 +81,27 @@ export const filterCostData = (
  * formatCurrency from app/utils/formatters.ts.
  */
 export const formatCostValue = (value: number, format: 'full' | 'abbreviated' = 'abbreviated'): string => {
+  if (!Number.isFinite(value)) value = 0
   if (format === 'full') {
+    // Credits that round to $0.00 must not show as "-$0.00"
+    const display = Math.abs(value) < 0.005 ? 0 : value
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
       minimumFractionDigits: 2
-    }).format(value)
+    }).format(display)
   }
 
-  // Abbreviated format
-  if (value >= 1000000) return `$${(value / 1000000).toFixed(1)}M`
-  if (value >= 1000) return `$${(value / 1000).toFixed(1)}K`
-  return `$${value.toFixed(0)}`
+  // Abbreviated format. Work on the magnitude so credits get K/M too
+  // ("-$2.5M", not "$-2500000"), and pick the unit from the rounded figure
+  // so 999.6 reads "$1.0K" and 999,950 reads "$1.0M".
+  const abs = Math.abs(value)
+  let body: string
+  if (Number((abs / 1000).toFixed(1)) >= 1000) body = `${(abs / 1000000).toFixed(1)}M`
+  else if (Math.round(abs) >= 1000) body = `${(abs / 1000).toFixed(1)}K`
+  else body = abs.toFixed(0)
+  const sign = value < 0 && /[1-9]/.test(body) ? '-' : ''
+  return `${sign}$${body}`
 }
 
 export const applyAccountFilters = (

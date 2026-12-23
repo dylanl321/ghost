@@ -31,7 +31,7 @@ export function formatCurrency(
       currency: 'USD',
       minimumFractionDigits: optionsOrDecimalPlaces,
       maximumFractionDigits: optionsOrDecimalPlaces
-    }).format(numValue)
+    }).format(withoutNegativeZero(numValue, optionsOrDecimalPlaces))
   }
 
   // New options-based signature
@@ -49,20 +49,27 @@ export function formatCurrency(
   const k = uppercase ? 'K' : 'k'
   const m = uppercase ? 'M' : 'm'
   const absValue = Math.abs(numValue)
-  const sign = numValue < 0 ? '-' : ''
 
-  if (compact && absValue >= 1_000_000) {
-    return `${sign}${prefix}${(absValue / 1_000_000).toFixed(2)}${m}`
-  }
-  if (compact && absValue >= 1_000) {
-    return `${sign}${prefix}${(absValue / 1_000).toFixed(2)}${k}`
+  // Thresholds are checked on the rounded figure so 999,999.5 reads "$1.00m",
+  // not "$1000.00k", and a value that rounds to zero never shows a minus sign.
+  let body: string
+  if (compact && Number((absValue / 1_000).toFixed(2)) >= 1_000) {
+    body = `${(absValue / 1_000_000).toFixed(2)}${m}`
+  } else if (compact && Number(showCents ? absValue.toFixed(2) : Math.round(absValue)) >= 1_000) {
+    body = `${(absValue / 1_000).toFixed(2)}${k}`
+  } else {
+    body = showCents ? absValue.toFixed(2) : String(Math.round(absValue))
   }
 
-  if (showCents) {
-    return `${sign}${prefix}${absValue.toFixed(2)}`
-  }
+  const sign = numValue < 0 && /[1-9]/.test(body) ? '-' : ''
+  return `${sign}${prefix}${body}`
+}
 
-  return `${sign}${prefix}${Math.round(absValue)}`
+/** Round to `decimals` places and drop the sign of a result that rounds to zero. */
+export function withoutNegativeZero(value: number, decimals: number): number {
+  const factor = 10 ** decimals
+  const rounded = Math.round(Math.abs(value) * factor) / factor
+  return rounded === 0 ? 0 : value
 }
 
 /**

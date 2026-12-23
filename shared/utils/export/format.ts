@@ -66,7 +66,7 @@ export function formatCurrency(
   const symbol = options?.currencySymbol || '$'
   const formatted = formatNumber(numValue, 2, options)
 
-  return numValue < 0 ? `-${symbol}${formatted.replace('-', '')}` : `${symbol}${formatted}`
+  return formatted.startsWith('-') ? `-${symbol}${formatted.slice(1)}` : `${symbol}${formatted}`
 }
 
 /**
@@ -83,7 +83,9 @@ export function formatNumber(
   const thousandsSep = options?.thousandsSeparator || ','
   const decimalSep = options?.decimalSeparator || '.'
 
-  const fixed = value.toFixed(decimals)
+  let fixed = value.toFixed(decimals)
+  // A negative value that rounds to zero ("-0.00") is shown as zero
+  if (fixed.startsWith('-') && !/[1-9]/.test(fixed)) fixed = fixed.slice(1)
   const parts = fixed.split('.')
 
   // Add thousands separator
@@ -102,8 +104,26 @@ export function formatDate(value: any): string {
   return date.toLocaleDateString('en-US', {
     year: 'numeric',
     month: 'short',
-    day: 'numeric'
+    day: 'numeric',
+    // A bare "YYYY-MM-DD" is parsed as UTC midnight; format it in UTC so it
+    // doesn't show as the day before in US time zones
+    ...(isDateOnly(value) ? { timeZone: 'UTC' } : {})
   })
+}
+
+function isDateOnly(value: any): boolean {
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+}
+
+/**
+ * Format a "YYYY-MM" or "YYYY-MM-DD" month key as "Jan 2026", independent of
+ * the local time zone. Returns the input unchanged when it isn't a month key.
+ */
+export function formatMonthLabel(monthKey: string, month: 'short' | 'long' = 'short'): string {
+  const match = /^(\d{4})-(\d{2})/.exec(monthKey || '')
+  if (!match) return monthKey
+  const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, 1))
+  return date.toLocaleDateString('en-US', { year: 'numeric', month, timeZone: 'UTC' })
 }
 
 /**

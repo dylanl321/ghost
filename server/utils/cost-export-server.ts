@@ -8,6 +8,7 @@ import type { NormalizedDataset } from '~/types/costs'
 import type { DataExportConfig, SheetConfig, ColumnConfig, ExportMetadata } from '../../shared/types/export'
 import {
   formatTimeframe,
+  isCurrentMonthTimeframe,
   formatScope,
   createCurrentMonthSheet,
   createServicesSheet,
@@ -36,7 +37,7 @@ export function createCostExportConfig(
   if (currentMonthSheet) sheets.push(currentMonthSheet)
 
   // Include current month detail (MTD + forecast) for current timeframes
-  if (dataset.timeframe === 'thisMonth' || dataset.timeframe === 'yearToDate') {
+  if (isCurrentMonthTimeframe(dataset.timeframe)) {
     const currentMonthDetailSheet = createCurrentMonthDetailSheet(dataset)
     if (currentMonthDetailSheet) sheets.push(currentMonthDetailSheet)
   }
