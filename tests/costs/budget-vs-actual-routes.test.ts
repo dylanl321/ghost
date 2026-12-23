@@ -611,15 +611,3 @@ test('budget-vs-actual export denies callers without the permission with 403 and
   assert.equal(response.status, 403)
   assert.doesNotMatch(String(response.body), /"stack"/)
 })
-
-test('budget-vs-actual export: current (documented) failure shape is 200 JSON with error and stack', async (t) => {
-  // Pins today's behaviour so a fix is noticed; see the todo test above.
-  await setup(t, '2026-06-15T12:00:00Z')
-  mockCostExplorer(t, { proforma: proforma2026 })
-  mockDynamo(t)
-  const response = await request(budgetVsActualExportHandler, '/api/costs/budget-vs-actual-export?department=DT509', apiKeyAuth)
-  const payload = JSON.parse(String(response.body))
-  assert.equal(response.status, 200)
-  assert.match(payload.error, /costs\.budget_vs_actual/)
-  assert.equal(typeof payload.stack, 'string')
-})
