@@ -209,8 +209,15 @@ const {
   loading: userPrefsLoading,
   updateTimezone: updateUserTimezone,
   setPreference,
-  getPreference
+  getPreference,
+  initialized: preferencesReady
 } = useUserPreferences()
+
+// Preferences load asynchronously; read them once they have arrived, not at mount
+// (on a hard refresh getPreference would return the defaults, and saving would persist them)
+function onPreferencesReady(fn: () => void) {
+  watch(preferencesReady, (ready) => { if (ready) fn() }, { immediate: true })
+}
 
 // Timezone state
 const selectedTimezone = ref('')
@@ -284,7 +291,7 @@ const dateFormatPreview = computed(() => {
 })
 
 // Load saved formats
-onMounted(() => {
+onPreferencesReady(() => {
   dateFormat.value = getPreference('dateFormat', 'MM/DD/YYYY')
   timeFormat.value = getPreference('timeFormat', '12h')
 })

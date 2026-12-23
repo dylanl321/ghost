@@ -188,9 +188,18 @@ watch([() => props.userPrincipalName, () => props.displayName], () => {
 })
 
 // Initialize on mount
+const preloadImg = ref<HTMLImageElement | null>(null)
+
 onMounted(() => {
   if (!photoUrl.value) {
     isLoading.value = false
+  }
+  // The server-rendered preload <img> may finish (e.g. from cache) before hydration
+  // attaches @load/@error, which would leave the avatar loading forever
+  const img = preloadImg.value
+  if (img?.complete) {
+    if (img.naturalWidth > 0) handlePhotoLoad({ target: img } as unknown as Event)
+    else handlePhotoError()
   }
   // Optional: Pre-check on mount for faster fallback
   // preCheckRedirect()
@@ -260,6 +269,7 @@ const isDevelopment = computed(() => {
     <!-- Hidden img for preloading photo -->
     <img
       v-if="photoUrl && !photoLoaded && !photoError && !isRedirected && isLoading"
+      ref="preloadImg"
       :src="photoUrl"
       class="hidden"
       :alt="`${displayName || userPrincipalName} avatar`"

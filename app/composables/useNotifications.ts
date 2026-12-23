@@ -21,6 +21,7 @@ const logger = createLogger('Notifications')
 const unreadCount = ref(0)
 const notifications = ref<UserNotification[]>([])
 const isLoading = ref(false)
+let listRequestSeq = 0
 const isPanelOpen = ref(false)
 const hasMore = ref(false)
 const nextKey = ref<string | null>(null)
@@ -151,8 +152,10 @@ export function useNotifications() {
   // ------------------------------------------------------------------
 
   async function fetchNotifications(reset = true) {
-    if (isLoading.value) return
+    // A reset (e.g. a filter change) supersedes any request in flight; paging waits for it
+    if (isLoading.value && !reset) return
 
+    const requestId = ++listRequestSeq
     isLoading.value = true
     try {
       const params: Record<string, string> = {}
@@ -175,6 +178,7 @@ export function useNotifications() {
       const url = `/api/notifications/list${queryString ? `?${queryString}` : ''}`
 
       const response = await $fetch<{ success: boolean; data: NotificationListResponse }>(url)
+      if (requestId !== listRequestSeq) return // a newer request replaced this one
 
       if (response.success) {
         if (reset) {
@@ -186,9 +190,9 @@ export function useNotifications() {
         hasMore.value = response.data.hasMore
       }
     } catch (error) {
-      logger.error('Failed to fetch notifications:', error)
+      if (requestId === listRequestSeq) logger.error('Failed to fetch notifications:', error)
     } finally {
-      isLoading.value = false
+      if (requestId === listRequestSeq) isLoading.value = false
     }
   }
 

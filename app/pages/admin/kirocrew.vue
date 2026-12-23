@@ -25,6 +25,18 @@ const error = ref('')
 const revision = ref(0)
 const updatedAt = ref<string | null>(null)
 const records = ref<EditableRecord[]>([])
+// Stable v-for keys that don't change while the Name field is edited (keying on the name remounted the card on every keystroke)
+const recordKeys = new WeakMap<object, number>()
+let nextRecordKey = 0
+function recordKey(record: EditableRecord): number {
+  const raw = toRaw(record)
+  let key = recordKeys.get(raw)
+  if (key === undefined) {
+    key = nextRecordKey++
+    recordKeys.set(raw, key)
+  }
+  return key
+}
 const activeView = ref<'health' | 'configuration'>('health')
 const configurationLoaded = ref(false)
 const health = ref<KiroCrewHealth | null>(null)
@@ -164,7 +176,7 @@ onMounted(loadHealth)
     <div v-if="loading" class="py-12 text-center">Loading…</div>
     <template v-else>
       <div class="space-y-4">
-        <UCard v-for="(record, index) in records" :key="`${record.name}-${index}`">
+        <UCard v-for="(record, index) in records" :key="recordKey(record)">
           <div class="grid gap-4 md:grid-cols-4">
             <UFormField label="Name">
               <UInput v-model="record.name" placeholder="kirocrew.organization" />

@@ -23,6 +23,7 @@ const preferences = ref<UserPreferences | null>(null)
 const loading = ref(false)
 const error = ref<string | null>(null)
 const initialized = ref(false)
+let updateQueue: Promise<unknown> = Promise.resolve()
 const authError = ref(false)
 // The timezone auto-fix runs at most once per page load; forced reloads would otherwise repeat the PATCH
 let timezoneAutoFixAttempted = false
@@ -204,7 +205,15 @@ export function useUserPreferences() {
   /**
    * Update user preferences
    */
-  async function update(updates: UpdatePreferencesRequest) {
+  function update(updates: UpdatePreferencesRequest) {
+    // Run PATCHes one at a time: the server does a read-modify-write, so two in flight
+    // at once can each overwrite the other's change
+    const run = updateQueue.then(() => sendUpdate(updates))
+    updateQueue = run.catch(() => undefined)
+    return run
+  }
+
+  async function sendUpdate(updates: UpdatePreferencesRequest) {
     loading.value = true
     error.value = null
 
@@ -252,13 +261,19 @@ export function useUserPreferences() {
       await load()
     }
 
-    const currentPrefs = preferences.value?.preferences || {}
-    return await update({
-      preferences: {
-        ...currentPrefs,
-        [key]: value
-      }
-    })
+    return await setPreferences({ [key]: value })
+  }
+
+  /**
+   * Set several preference values in one request. Only the given keys are sent;
+   * the server merges them into the saved preferences.
+   */
+  async function setPreferences(values: Record<string, any>) {
+    if (!initialized.value) {
+      await load()
+    }
+
+    return await update({ preferences: values })
   }
 
   /**
@@ -318,6 +333,7 @@ export function useUserPreferences() {
     update,
     updateTimezone,
     setPreference,
+    setPreferences,
     getPreference,
     showAuthErrorToast
   }

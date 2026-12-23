@@ -403,7 +403,7 @@ watch([() => props.standardAccountId, () => props.govCloudAccountId], () => {
     <!-- Error State -->
     <UAlert v-else-if="error" color="red" icon="i-heroicons-exclamation-triangle">
       <template #title>Failed to load groups</template>
-      {{ error }}
+      <template #description>{{ error }}</template>
       <template #actions>
         <UButton @click="loadAccountGroups" variant="ghost" size="xs">
           Try Again

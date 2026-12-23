@@ -452,6 +452,14 @@ watch(
   }
 );
 
+// Close the mobile drawer after navigating
+watch(
+  () => route?.path,
+  () => {
+    showMobileMenu.value = false;
+  }
+);
+
 // Expose mobile menu control
 defineExpose({
   toggleMobileMenu: () => {

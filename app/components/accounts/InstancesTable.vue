@@ -360,22 +360,21 @@ const getUtilizationTooltip = (resourceId: string): string => {
 
 const getUtilizationColor = (classification: string) => {
   const colors: Record<string, string> = {
-    'unused': 'red',
-    'patching-only': 'orange',
-    'underutilized': 'yellow',
-    'right-sized': 'green',
-    'insufficient-data': 'gray'
+    // Must match UtilizationClassification (server/utils/instance-utilization-classifier.ts)
+    'over-provisioned': 'yellow',
+    'under-provisioned': 'purple',
+    'optimized': 'green',
+    'no-data': 'gray'
   }
   return colors[classification] || 'gray'
 }
 
 const getUtilizationLabel = (classification: string) => {
   const labels: Record<string, string> = {
-    'unused': 'Unused',
-    'patching-only': 'Patch Only',
-    'underutilized': 'Underutil.',
-    'right-sized': 'Right-sized',
-    'insufficient-data': 'No Data'
+    'over-provisioned': 'Over-prov.',
+    'under-provisioned': 'Under-prov.',
+    'optimized': 'Optimized',
+    'no-data': 'No Data'
   }
   return labels[classification] || classification
 }

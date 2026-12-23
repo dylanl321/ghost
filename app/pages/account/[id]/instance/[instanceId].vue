@@ -54,6 +54,16 @@ if (initialTab) {
   if (idx >= 0) selectedTab.value = idx
 }
 
+const toast = useToast()
+async function copyInstanceId() {
+  try {
+    await navigator.clipboard.writeText(instanceId.value)
+    toast.add({ title: 'Instance ID copied', color: 'success', duration: 2000 })
+  } catch {
+    toast.add({ title: 'Could not copy instance ID', color: 'error' })
+  }
+}
+
 // AWS Console link
 const consoleUrl = computed(() => {
   if (!instance.value) return ''
@@ -127,7 +137,7 @@ onMounted(async () => {
             color="neutral"
             variant="ghost"
             size="sm"
-            @click="navigator.clipboard.writeText(instanceId)"
+            @click="copyInstanceId"
           >
             Copy ID
           </UButton>

@@ -201,7 +201,7 @@ const { searchQuery, filteredPanels, groupedPanels, isSearching, navigateToPanel
 // Search UI state
 const showSearchResults = ref(false)
 const selectedIndex = ref(0)
-const searchInputRef = ref<{ input: HTMLInputElement } | null>(null)
+const searchInputRef = ref<{ inputRef: HTMLInputElement | null } | null>(null)
 const searchResultsRef = ref<HTMLElement | null>(null)
 
 // Sidebar collapse state
@@ -272,7 +272,7 @@ function clearSearch() {
 function expandAndFocusSearch() {
   sidebarCollapsed.value = false
   nextTick(() => {
-    searchInputRef.value?.input?.focus()
+    searchInputRef.value?.inputRef?.focus()
     showSearchResults.value = true
   })
 }
@@ -280,7 +280,7 @@ function expandAndFocusSearch() {
 // Click outside handler to close search results
 function handleClickOutside(event: MouseEvent) {
   const target = event.target as HTMLElement
-  const isSearchInput = searchInputRef.value?.input?.contains(target)
+  const isSearchInput = searchInputRef.value?.inputRef?.contains(target)
   const isSearchResults = searchResultsRef.value?.contains(target)
 
   if (!isSearchInput && !isSearchResults) {
@@ -295,7 +295,7 @@ function handleGlobalKeydown(event: KeyboardEvent) {
     if (sidebarCollapsed.value) {
       expandAndFocusSearch()
     } else {
-      searchInputRef.value?.input?.focus()
+      searchInputRef.value?.inputRef?.focus()
       showSearchResults.value = true
     }
   }

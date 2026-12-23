@@ -288,7 +288,7 @@ export const useUserGroupStore = defineStore('userGroups', {
 
         const specificEnclaveData: AWSEnclaveData | undefined = enclaveData[accountId] ?? Object.values(enclaveData).find(data => data.awsGovCloudAccountID === accountId)
         if (!specificEnclaveData) { // If the account no longer exists then skip it
-          return
+          continue
         }
 
         const standardAccountId = specificEnclaveData.accountId ?? specificEnclaveData?.awsStandardAccountID ?? ''

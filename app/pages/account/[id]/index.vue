@@ -2,7 +2,8 @@
   <div class="space-y-6 lg:space-y-8 p-6 max-w-[1600px] mx-auto">
     <!-- Decommissioned Account Warning Banner -->
     <UAlert
-      v-if="isAccountInactive"
+      v-if="isAccountInactive && showInactiveBanner"
+      v-model:open="showInactiveBanner"
       color="orange"
       variant="solid"
       icon="i-heroicons-exclamation-triangle"
@@ -292,6 +293,7 @@ const accountId = computed(() => route.params.id as string)
 const govCloudId = computed(() => enclaveStore.enclaves[accountId.value]?.awsGovCloudAccountID)
 const accountName = computed(() => enclaveStore.enclaves[accountId.value]?.projectName)
 const accountStatus = computed(() => enclaveStore.enclaves[accountId.value]?.enclaveStatus)
+const showInactiveBanner = ref(true)
 const isAccountInactive = computed(() => accountStatus.value === 'Decommissioned' || accountStatus.value === 'Inactive')
 
 // AI Account Health context
@@ -375,7 +377,7 @@ const consoleMenuItems = computed(() => {
 
   if (userAccountRoles.value.length > 0) {
     menuItems.push([
-      { label: 'My Roles', slot: 'header' },
+      { label: 'My Roles', type: 'label' as const },
       ...userAccountRoles.value.map(roleLink => ({
         label: roleLink.label,
         icon: roleLink.icon,
@@ -389,7 +391,7 @@ const consoleMenuItems = computed(() => {
     const targetName = accountName.value || undefined
     const supportRoles = getAdminSupportRoles(accountId.value, govCloudId.value, targetName)
     menuItems.push([
-      { label: 'Support Roles', slot: 'header' },
+      { label: 'Support Roles', type: 'label' as const },
       ...supportRoles.map(roleLink => ({
         label: roleLink.label,
         icon: roleLink.icon,

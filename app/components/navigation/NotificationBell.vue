@@ -92,7 +92,7 @@
             <div
               v-for="notif in notifications"
               :key="notif.notificationId"
-              class="relative flex gap-3 px-5 py-3 cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/30"
+              class="group relative flex gap-3 px-5 py-3 cursor-pointer transition-colors hover:bg-gray-50 dark:hover:bg-slate-700/30"
               :class="{ 'bg-blue-50/50 dark:bg-blue-900/10': notif.status === 'unread' }"
               @click="handleNotificationClick(notif)"
               @mouseenter="startReadTimer(notif)"

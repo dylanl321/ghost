@@ -165,6 +165,10 @@ const topItems = computed(() => {
 
 function dismiss() {
   isOpen.value = false
-  emit('dismiss')
 }
+
+// Esc, overlay click and the X close the modal too; record every close as a dismissal
+watch(isOpen, (open, wasOpen) => {
+  if (wasOpen && !open) emit('dismiss')
+})
 </script>
