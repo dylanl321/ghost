@@ -14,7 +14,7 @@
  */
 
 import assert from 'node:assert/strict'
-import test from 'node:test'
+import test, { mock } from 'node:test'
 import type {
   OAuthDeploymentContext,
   OAuthEvent,
@@ -50,6 +50,9 @@ function access(): OAuthAdminAccessContext {
 }
 
 const NOW = new Date('2026-08-14T15:07:00.000Z').getTime()
+// The repository drops rows older than 90 days by the wall clock, so pin the
+// clock to the fixture date or these tests fail once that date is 90 days old.
+mock.timers.enable({ apis: ['Date'], now: NOW })
 
 function event(overrides: Partial<OAuthEvent> = {}): OAuthEvent {
   return {
