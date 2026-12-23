@@ -1,5 +1,8 @@
-import { h, resolveComponent } from 'vue'
+import { h } from 'vue'
 import type { TableColumn } from '@nuxt/ui'
+// Imported, not resolveComponent('UButton'): the header callback runs inside UTable's
+// render, where resolveComponent can't see auto-imported components and renders <ubutton>.
+import { UButton } from '#components'
 
 /**
  * Column definition in the shape the app used with Nuxt UI 2's UTable.
@@ -36,7 +39,7 @@ export function toTableColumns<T = any>(columns: readonly LegacyTableColumn[]): 
     column.header = col.sortable
       ? ({ column: c }) => {
           const sorted = c.getIsSorted()
-          return h(resolveComponent('UButton'), {
+          return h(UButton, {
             color: 'neutral',
             variant: 'ghost',
             size: 'xs',

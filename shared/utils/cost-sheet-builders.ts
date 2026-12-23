@@ -375,8 +375,8 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
   export function createHistoricalSheet(dataset: NormalizedDataset): SheetConfig | null {
     if (!dataset.historical) return null
 
-    const historicalResponse = (dataset.historical as any)?.data || dataset.historical
-    const monthlyBreakdown = historicalResponse.monthlyBreakdown || []
+    const historicalResponse = unwrapForMode(dataset.historical, dataset.mode) // proforma mode nests under .proforma
+    const monthlyBreakdown = historicalResponse?.monthlyBreakdown || []
 
     if (monthlyBreakdown.length === 0) return null
 
@@ -440,7 +440,8 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
 
     const today = new Date()
     const currentMonthName = today.toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' })
-    const dayOfMonth = today.getUTCDate()
+    // Cost Explorer month-to-date runs through yesterday (UTC)
+    const completedDays = today.getUTCDate() - 1
 
     // Get current month actual (MTD)
     let currentMonthActual = 0
@@ -478,7 +479,7 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
     const endOfMonthProjection = currentMonthActual + remainderForecast
 
     const data = [
-      { metric: 'Month-to-Date Actual', value: currentMonthActual, description: `Actual costs through day ${dayOfMonth}` },
+      { metric: 'Month-to-Date Actual', value: currentMonthActual, description: completedDays > 0 ? `Actual costs through day ${completedDays}` : 'No completed days yet this month' },
       { metric: 'Forecast to Month End', value: remainderForecast, description: 'Projected costs for remainder of month' },
       { metric: 'End-of-Month Projection', value: endOfMonthProjection, description: 'Total projected cost for the month' }
     ]
@@ -515,7 +516,7 @@ export function createCurrentMonthSheet(dataset: NormalizedDataset): SheetConfig
       return null
     }
 
-    const historicalResponse = (dataset.historical as any)?.data || dataset.historical
+    const historicalResponse = unwrapForMode(dataset.historical, dataset.mode) // proforma mode nests under .proforma
     const monthlyBreakdown = historicalResponse?.monthlyBreakdown || []
     const currentMonthSummary = (dataset.currentMonthOrgWide as any)?.data || dataset.currentMonthOrgWide
     const currentForecast = (dataset.forecast as any)?.data || dataset.forecast
@@ -1154,7 +1155,7 @@ function createProformaBillableAccountSheet(data: any[]): SheetConfig | null {
   export function createYearEndSummarySheet(dataset: NormalizedDataset): SheetConfig | null {
     if (!dataset.historical && !dataset.yearEndForecast) return null
 
-    const historicalResponse = (dataset.historical as any)?.data || dataset.historical
+    const historicalResponse = unwrapForMode(dataset.historical, dataset.mode) // proforma mode nests under .proforma
     const monthlyBreakdown = historicalResponse?.monthlyBreakdown || []
     const currentMonthSummary = (dataset.currentMonthOrgWide as any)?.data || dataset.currentMonthOrgWide
     const currentForecast = (dataset.forecast as any)?.data || dataset.forecast

@@ -224,6 +224,7 @@
 import { ref, computed, watch, onMounted } from 'vue'
 import type { NormalizedDataset } from '~/types/costs'
 import { allocateByShare, sumForecastForYear, utcToday } from '#shared/utils/forecast-dates'
+import { HISTORICAL_TIMEFRAMES } from '#shared/utils/budget-utils'
 import { usePDFExport } from '~/composables/usePDFExport'
 import { useAccountCosts } from '~/composables/useAccountCosts'
 
@@ -264,8 +265,14 @@ const getTimeframeLabel = () => {
   return labels[timeframe || 'thisMonth'] || 'Period'
 }
 
+// Past timeframes are never compared with a budget (the page header says so), and an
+// end-of-month estimate means nothing for a closed period: hide those columns there.
+const PAST_PERIOD_HIDDEN_COLUMNS = new Set(['budgetedCost', 'utilization', 'overagePercent', 'riskScore', 'riskLevel', 'variance', 'status', 'endOfMonthForecast', 'projectedVsBudget'])
+const isPastTimeframe = computed(() => (HISTORICAL_TIMEFRAMES as readonly string[]).includes(String(props.dataset?.timeframe || '')))
+
 // Column definitions
-const availableColumns = computed(() => [
+const availableColumns = computed(() => allColumns.value.filter(col => !isPastTimeframe.value || !PAST_PERIOD_HIDDEN_COLUMNS.has(col.key)))
+const allColumns = computed(() => [
   { key: 'accountId', label: 'Account ID', default: true },
   { key: 'accountName', label: 'Account Name', default: true },
   { key: 'accountStatus', label: 'Account Status', default: true, format: (v: string) => v || 'Active', class: 'text-center' },
@@ -320,6 +327,10 @@ const selectedColumns = ref(
 )
 watch(selectedColumns, (cols) => { costSettings.selectedTableColumns = [...cols] }, { deep: true })
 const sortColumn = ref('riskScore')
+// Risk is hidden for past periods; sort those by cost instead
+watch(isPastTimeframe, (past) => {
+  if (past && PAST_PERIOD_HIDDEN_COLUMNS.has(sortColumn.value)) sortColumn.value = 'actualCost'
+}, { immediate: true })
 const sortDirection = ref<'asc' | 'desc'>('desc')
 const currentPage = ref(1)
 const pageSize = ref(25)

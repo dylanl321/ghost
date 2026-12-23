@@ -246,3 +246,18 @@ test('PDF table cells use the same number format as CSV/XLSX', async () => {
   assert.equal(formatPdfCell(-0.001, { format: 'currency', decimals: 2 }), '$0.00')
   assert.equal(formatPdfCell('EC2', { format: 'text' }), 'EC2')
 })
+
+test('proforma exports read the proforma branch of the historical response', () => {
+  // Regression: the sheets read historical.monthlyBreakdown, which in proforma mode sits under
+  // historical.proforma, so every past month exported as $0.
+  const year = new Date().getUTCFullYear()
+  const breakdown = (scale: number) => ({ monthlyBreakdown: [{ month: `${year}-01`, cost: 1000 * scale }] })
+  const sheet = createMonthlyBreakdownSheet(scopedDataset({
+    timeframe: 'ytd',
+    accounts: [],
+    mode: 'proforma',
+    historical: { data: { billable: breakdown(1.1), proforma: breakdown(1) } }
+  }))!
+  assert.equal(rows(sheet)[0].month, `Jan ${year}`)
+  assert.equal(Object.values(rows(sheet)[0]).find(v => v === 1000), 1000)
+})

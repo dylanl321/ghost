@@ -134,8 +134,8 @@
                   <th class="px-3 py-2 font-medium">Schedule</th>
                   <th class="px-3 py-2 text-right font-medium">Month actual</th>
                   <th class="px-3 py-2 text-right font-medium">Hourly</th>
-                  <th class="px-3 py-2 text-right font-medium">Scheduled month</th>
-                  <th class="px-4 py-2 text-right font-medium">24/7 month</th>
+                  <th class="px-3 py-2 text-right font-medium">Scheduled {{ report?.projections?.month ?? 'month' }}</th>
+                  <th class="px-4 py-2 text-right font-medium">24/7 {{ report?.projections?.month ?? 'month' }}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
@@ -262,7 +262,10 @@ function money(value: number | null | undefined): string {
 }
 
 function hourly(value: number | null): string {
-  return value === null ? 'Unavailable' : `${money(value)}/hr`
+  // Hourly rates need sub-cent precision ($0.096/hr, not $0.10/hr)
+  return value === null
+    ? 'Unavailable'
+    : `${new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 4 }).format(value)}/hr`
 }
 
 function number(value: number): string {

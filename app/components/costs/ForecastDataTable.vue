@@ -797,15 +797,19 @@ const filteredData = computed(() => {
     )
   }
   
-  if (filters.value.minAmount !== null) {
+  // undefined (initial / cleared) or '' (emptied number input) means no bound; comparing
+  // against undefined filtered out every row.
+  const minAmount = filters.value.minAmount as unknown
+  const maxAmount = filters.value.maxAmount as unknown
+  if (typeof minAmount === 'number' && Number.isFinite(minAmount)) {
     data = data.filter(item => 
-      (item.totalAmount || 0) >= filters.value.minAmount!
+      (item.totalAmount || 0) >= minAmount
     )
   }
   
-  if (filters.value.maxAmount !== null) {
+  if (typeof maxAmount === 'number' && Number.isFinite(maxAmount)) {
     data = data.filter(item => 
-      (item.totalAmount || 0) <= filters.value.maxAmount!
+      (item.totalAmount || 0) <= maxAmount
     )
   }
   

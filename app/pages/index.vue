@@ -305,7 +305,7 @@ import CostsHero from '~/components/costs/CostsHero.vue'
 import type { HeroStat, HeroPace } from '~/components/costs/CostsHero.vue'
 import { buildCostNarrative, formatCompactCurrency } from '#shared/utils/cost-dashboard'
 import { getCurrentPeriodWindow } from '~/utils/cost-period'
-import { projectedMonthEnd } from '#shared/utils/forecast-dates'
+import { projectedMonthEnd, utcToday } from '#shared/utils/forecast-dates'
 
 const { user } = useOidcAuth()
 const userGroupStore = useUserGroupStore()
@@ -415,21 +415,19 @@ const projectedSpendTrend = computed(() => {
   return trend
 })
 
-// Date calculations
-const currentDayOfMonth = computed(() => new Date().getDate())
-const daysInMonth = computed(() => {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-})
+// Date calculations, in UTC like the cost data. Cost Explorer's month-to-date runs
+// through yesterday, so the days of data are the completed days (today - 1), and the
+// days left include today.
+const currentDayOfMonth = computed(() => Math.max(utcToday().day - 1, 0))
+const daysInMonth = computed(() => utcToday().daysInMonth)
 const daysRemainingInMonth = computed(() => daysInMonth.value - currentDayOfMonth.value)
 const monthProgressPercent = computed(() =>
   Math.round((currentDayOfMonth.value / daysInMonth.value) * 100)
 )
 
 const previousMonthDays = computed(() => {
-  const now = new Date()
-  const prevMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1)
-  return new Date(prevMonth.getFullYear(), prevMonth.getMonth() + 1, 0).getDate()
+  const { year, month } = utcToday()
+  return new Date(Date.UTC(year, month, 0)).getUTCDate()
 })
 
 const currentPaceVsPrevious = computed(() => {
@@ -618,8 +616,8 @@ const dashboardAlertsBySeverity = computed(() => {
 async function fetchDashboardAlerts() {
   try {
     dashboardAlertsLoading.value = true
-    const now = new Date()
-    const month = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`
+    const { year, month: monthIndex } = utcToday()
+    const month = `${year}-${String(monthIndex + 1).padStart(2, '0')}`
     const res = await $fetch<{ success: boolean; data: BudgetAlert[] }>('/api/alerts/list', {
       query: { month, limit: 100 }
     })
