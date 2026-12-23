@@ -335,16 +335,13 @@ export function allocateVmaasActuals(input: {
 
   // allocated + residual == total holds by construction, so it cannot be the
   // only check. Tenant direct usage must also fit inside the billable total
-  // (shares <= 100%) and no tenant may carry a negative share, otherwise the
-  // GDMS IT residual is distorted and the export must be blocked.
+  // (shares <= 100%), otherwise the GDMS IT residual goes negative and the
+  // export must be blocked. Negative tenant groups (credits) stay allowed and
+  // keep their signed share, as before.
   const issues: string[] = []
   const directTotal = input.groups.reduce((total, group) => total + group.billable_direct_usd, 0)
   if (directTotal > input.billableTotal + 0.01) {
     issues.push(`Tenant direct usage (${round(directTotal).toFixed(2)} USD) exceeds the billable account total (${round(input.billableTotal).toFixed(2)} USD).`)
-  }
-  const negative = input.groups.filter(group => group.billable_direct_usd < 0)
-  if (negative.length) {
-    issues.push(`Tenant direct usage is negative for ${negative.map(group => `${group.tenant_id}/${group.cost_center}`).join(', ')}.`)
   }
   const arithmeticReconciled = Math.abs(round(allocatedDirect + sharedResidual - input.proformaTotal)) <= 0.01
   return {

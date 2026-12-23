@@ -261,19 +261,6 @@ test('allocation is not reconciled when tenant usage exceeds the billable total'
   assert.match(result.issues.join(' '), /exceeds the billable account total/)
 })
 
-test('allocation is not reconciled when a tenant has negative direct usage', () => {
-  const result = allocateVmaasActuals({
-    billableTotal: 100,
-    proformaTotal: 90,
-    groups: [
-      { tenant_id: 'alpha-app', cost_center: 'DE100', billable_direct_usd: 50 },
-      { tenant_id: 'alpha-credit', cost_center: 'DE100', billable_direct_usd: -10 }
-    ]
-  })
-  assert.equal(result.reconciled, false)
-  assert.match(result.issues.join(' '), /negative for alpha-credit\/DE100/)
-})
-
 test('allocated rows use largest-remainder rounding and sum exactly to the allocated total', () => {
   // Regression: 3 x 33.33 = 99.99 left a phantom 0.01 GDMS IT residual.
   const result = allocateVmaasActuals({
