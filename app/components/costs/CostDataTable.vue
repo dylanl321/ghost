@@ -223,6 +223,7 @@
 <script setup lang="ts">
 import { ref, computed, watch, onMounted } from 'vue'
 import type { NormalizedDataset } from '~/types/costs'
+import { allocateByShare, sumForecastForYear, utcToday } from '#shared/utils/forecast-dates'
 import { usePDFExport } from '~/composables/usePDFExport'
 import { useAccountCosts } from '~/composables/useAccountCosts'
 
@@ -384,24 +385,25 @@ const tableData = computed(() => {
   const endOfMonthForecastByAccount = new Map<string, number>()
   const hasRemainderForecast = Boolean(forecastData?.forecast?.total?.Amount && parseFloat(forecastData.forecast.total.Amount) > 0)
 
+  // Forecasts are fetched for the cost scope (selected accounts, else the default scope),
+  // while the summary lists every account. Share each forecast across the accounts it
+  // was fetched for, or one account would receive a sliver of its own forecast.
+  const forecastWeights = (summaryData?.accounts || []).map((acc: any) => ({ accountId: acc.accountId, weight: acc.totalCost || 0 }))
+  const costScope = new Set<string>(props.dataset.costScopeAccounts || [])
+  // If the scope IDs don't match any summary account, fall back to sharing across all
+  const forecastScope = forecastWeights.some((acc: { accountId: string }) => costScope.has(acc.accountId)) ? costScope : new Set<string>()
+
   // Get end of month forecast per account (actual + remainder)
   if (forecastData?.forecast?.total?.Amount) {
     const totalRemainderForecast = parseFloat(forecastData.forecast.total.Amount)
-    const currentAccounts = summaryData?.accounts || []
-    const totalCurrentCost = currentAccounts.reduce((sum: number, acc: any) => sum + (acc.totalCost || 0), 0)
+    const remainderByAccount = allocateByShare(forecastWeights, totalRemainderForecast, forecastScope)
 
-    // Distribute remainder forecast proportionally and add to current month actual
-    currentAccounts.forEach((acc: any) => {
+    // Accounts outside the forecast scope have no forecast and keep their actual
+    ;(summaryData?.accounts || []).forEach((acc: any) => {
+      if (!remainderByAccount.has(acc.accountId)) return
       const currentMonthActual = acc.totalCost || 0
-      let remainderForAccount = 0
-
-      if (totalCurrentCost > 0) {
-        const proportion = currentMonthActual / totalCurrentCost
-        remainderForAccount = totalRemainderForecast * proportion
-      }
-
       // End of month = Current actual + Remainder forecast
-      endOfMonthForecastByAccount.set(acc.accountId, currentMonthActual + remainderForAccount)
+      endOfMonthForecastByAccount.set(acc.accountId, currentMonthActual + remainderByAccount.get(acc.accountId)!)
     })
   }
 
@@ -423,19 +425,15 @@ const tableData = computed(() => {
 
   const currentAccounts = summaryData?.accounts || []
 
-  // Get remaining months forecast per account (not including current month actual)
+  // Get remaining months forecast per account (not including current month actual).
+  // The year-end request covers the next 12 months, which runs into next year; only
+  // months in the current calendar year belong in this year's estimate.
   const remainingMonthsForecastByAccount = new Map<string, number>()
-  if (yearEndForecastData?.forecast?.total?.Amount) {
-    const totalRemainingForecast = parseFloat(yearEndForecastData.forecast.total.Amount)
-    const totalCurrentCost = currentAccounts.reduce((sum: number, acc: any) => sum + (acc.totalCost || 0), 0)
-
-    // Distribute forecast proportionally
-    currentAccounts.forEach((acc: any) => {
-      if (totalCurrentCost > 0) {
-        const proportion = (acc.totalCost || 0) / totalCurrentCost
-        remainingMonthsForecastByAccount.set(acc.accountId, totalRemainingForecast * proportion)
-      }
-    })
+  const yearEndResults = yearEndForecastData?.forecast?.forecastResultsByTime
+  if (Array.isArray(yearEndResults) && yearEndResults.length > 0) {
+    const totalRemainingForecast = sumForecastForYear(yearEndResults, utcToday().year)
+    allocateByShare(forecastWeights, totalRemainingForecast, forecastScope)
+      .forEach((value, accountId) => remainingMonthsForecastByAccount.set(accountId, value))
   }
 
   // Calculate full year estimate: Past months + End of Month + Future months
@@ -477,10 +475,10 @@ const tableData = computed(() => {
         overagePercent,
         overageAmount,
         variance: item.actualCost - item.budgetedCost,
-        status: hasRemainderForecast
+        status: hasRemainderForecast && endOfMonthForecastByAccount.has(item.accountId)
           ? getStatus({ ...item, projectedSpend: endOfMonthForecast })
           : item.status || getStatus(item),
-        healthBasis: hasRemainderForecast ? 'aws-forecast' : item.healthBasis || 'pace',
+        healthBasis: hasRemainderForecast && endOfMonthForecastByAccount.has(item.accountId) ? 'aws-forecast' : item.healthBasis || 'pace',
         endOfMonthForecast,
         projectedVsBudget,
         lastMonthTotal: lastMonthByAccount.get(item.accountId) || 0,
@@ -516,7 +514,7 @@ const tableData = computed(() => {
         overageAmount,
         variance: totalCost - budget,
         status: budget > 0
-          ? getStatus({ budgetedCost: budget, actualCost: totalCost, projectedSpend: hasRemainderForecast ? endOfMonthForecast : undefined })
+          ? getStatus({ budgetedCost: budget, actualCost: totalCost, projectedSpend: hasRemainderForecast && endOfMonthForecastByAccount.has(item.accountId) ? endOfMonthForecast : undefined })
           : 'no-budget',
         departmentNumber: item.departmentNumber,
         linesOfBusiness: item.linesOfBusiness,

@@ -305,6 +305,7 @@ import CostsHero from '~/components/costs/CostsHero.vue'
 import type { HeroStat, HeroPace } from '~/components/costs/CostsHero.vue'
 import { buildCostNarrative, formatCompactCurrency } from '#shared/utils/cost-dashboard'
 import { getCurrentPeriodWindow } from '~/utils/cost-period'
+import { projectedMonthEnd } from '#shared/utils/forecast-dates'
 
 const { user } = useOidcAuth()
 const userGroupStore = useUserGroupStore()
@@ -375,7 +376,13 @@ const fetchError = ref<string | null>(null)
 
 const mtdTotal = computed(() => orgOverview.value?.data?.monthToDateTotal || 0)
 const previousMTDTotal = computed(() => orgOverview.value?.data?.previousMonthToDateTotal || 0)
-const projectedSpend = computed(() => orgOverview.value?.data?.forecastedTotal || 0)
+// forecastedTotal only covers today through month end; the month-end projection adds
+// the month-to-date actual (Cost Explorer reports through yesterday, so nothing overlaps).
+// Stays 0 until a forecast exists so the cards keep showing "—" without one.
+const projectedSpend = computed(() => {
+  const remainder = orgOverview.value?.data?.forecastedTotal || 0
+  return remainder > 0 ? projectedMonthEnd(mtdTotal.value, remainder) : 0
+})
 const previousMonthSpend = computed(() => orgOverview.value?.data?.previousMonthTotal || 0)
 const activeAccounts = computed(() => orgOverview.value?.data?.activeAccounts || 0)
 const last14DaysSpend = computed(() => orgOverview.value?.data?.rolling14Daily || [])

@@ -6,6 +6,7 @@ import { getAllAccountsUnified } from '../../utils/accounts-consolidated'
 import { resolveBillingView } from '../../utils/billing-views'
 import { getCostAndUsage, getCostForecast } from '../../utils/cost-explorer'
 import { batchForecastCalls } from '../../utils/forecast-batcher'
+import { postingMonthKey } from '../../../shared/utils/forecast-dates'
 import { getCostExplorerClient } from '../../lib/aws-client-factory'
 import { getDynamoDBConfig } from '../../lib/dynamodb-config'
 import { getItem } from '../../utils/dynamodb'
@@ -51,10 +52,10 @@ function addForecast(target: Record<string, number>, forecast: any, postingMonth
   for (const point of forecast?.forecastResultsByTime || []) {
     const start = point.TimePeriod?.Start
     if (!start || (endDateExclusive && start >= endDateExclusive)) continue
-    const postingMonth = new Date(`${start}T00:00:00Z`)
-    postingMonth.setUTCMonth(postingMonth.getUTCMonth() + postingMonthOffset)
-    postingMonth.setUTCDate(1)
-    const key = postingMonth.toISOString().slice(0, 10)
+    // Build the posting month from the first of the usage month: shifting the 29th-31st
+    // by a month first overflows (Jan 30 + 1 month = Mar 2) and posts two months out.
+    const key = postingMonthKey(start, postingMonthOffset)
+    if (!key) continue
     target[key] = (target[key] || 0) + Number(point.MeanValue || 0)
   }
 }
